@@ -39,6 +39,14 @@ class PendaftaranController extends Controller
             ? $jenjangs->where('id', $request->jenjang_id)
             : $jenjangs;
 
+        // Ambil nilai per_page dari request, default 10, dan batasi hanya nilai yang diizinkan
+        $perPage = (int) $request->input('per_page', 10);
+        // Batasi hanya angka positif yang masuk akal (misal maks 500 agar server tidak berat)
+        if ($perPage < 1 || $perPage > 500) { 
+            $perPage = 10;
+        }
+
+
         $paginated = [];
         foreach ($targetJenjangs as $j) {
             $paginated[$j->id] = [
@@ -46,7 +54,7 @@ class PendaftaranController extends Controller
                 'items' => (clone $baseQuery)
                     ->where('jenjang_id', $j->id)
                     ->orderByDesc('nomor_pendaftaran')
-                    ->paginate(10, ['*'], 'page_' . $j->id) // nama page unik per jenjang
+                    ->paginate($perPage, ['*'], 'page_' . $j->id) // <-- Gunakan $perPage
                     ->withQueryString(),
             ];
         }
@@ -104,7 +112,7 @@ class PendaftaranController extends Controller
             'breakdown'           => $breakdown,
         ];
 
-        return view('admin.pendaftaran.index', compact('paginated', 'jenjangs', 'stats'));
+        return view('admin.pendaftaran.index', compact('paginated', 'jenjangs', 'stats', 'perPage'));
     }
 
     // ============================================

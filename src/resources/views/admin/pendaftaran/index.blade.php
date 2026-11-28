@@ -50,6 +50,59 @@
         background: #f8faf5;
         color: #d6dccf;
     }
+
+    /* ============================================
+       STYLING RADIO BUTTON BERBENTUK TOMBOL
+       ============================================ */
+    .radio-btn-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+    .radio-btn-group input[type="radio"] {
+        display: none;
+    }
+    .radio-btn-group label {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.5rem 1rem;
+        font-size: 0.8125rem;
+        font-weight: 600;
+        border-radius: 0.5rem;
+        border: 2px solid #d6dccf;
+        background-color: #ffffff;
+        color: #617064;
+        cursor: pointer;
+        transition: all 0.15s ease-in-out;
+    }
+    .radio-btn-group label:hover {
+        background-color: #f4f8ee;
+        border-color: #a5b0a8;
+    }
+    /* Warna Default (Hijau) */
+    .radio-btn-group input[type="radio"]:checked + label {
+        background-color: #e8f4df;
+        border-color: #5d9f3f;
+        color: #175b31;
+        box-shadow: 0 2px 4px rgba(93, 159, 63, 0.2);
+    }
+    /* Varian Warna (Merah untuk Gagal/Tidak Lulus) */
+    .radio-btn-group input[value="Perlu Perbaikan"]:checked + label,
+    .radio-btn-group input[value="Tidak Lulus"]:checked + label {
+        background-color: #fff0ea;
+        border-color: #f2c1ae;
+        color: #963d21;
+    }
+    /* Varian Warna (Kuning untuk Menunggu) */
+    .radio-btn-group input[value="Menunggu Verifikasi"]:checked + label,
+    .radio-btn-group input[value="Belum Dijadwalkan"]:checked + label,
+    .radio-btn-group input[value="Menunggu Hasil"]:checked + label,
+    .radio-btn-group input[value="Belum Dibuka"]:checked + label {
+        background-color: #fff2ca;
+        border-color: #f0e0a8;
+        color: #805500;
+    }
 </style>
 @endpush
 
@@ -109,7 +162,6 @@
                     <p class="text-lg font-bold text-[#0d4a36]">{{ $c['value'] }}</p>
 
                     <div class="mt-2 space-y-2">
-
                         {{-- KOTAK SMP --}}
                         <div class="rounded-lg border border-[#c5d9e8] bg-[#f4f8fc] px-2.5 py-1.5">
                             <div class="flex items-center justify-between gap-2">
@@ -135,7 +187,6 @@
                                 <span>Perempuan: <strong class="text-[#963d21]">{{ $c['sma']['perempuan'] }}</strong></span>
                             </div>
                         </div>
-
                     </div>
                 </div>
             </div>
@@ -227,17 +278,61 @@
             $borderCard = 'border-[#e1e9da]';
             $chipColor  = 'bg-[#edf1ec] text-[#42604c]';
         }
+
+        // Ambil nilai per_page saat ini (default 10)
+        $currentPerPage = request('per_page', 10);
+        // Cek apakah user memilih custom (bukan 10, 25, 50, 100)
+        $isCustom = !in_array($currentPerPage, [10, 25, 50, 100]);
     @endphp
 
     <div class="rounded-2xl border {{ $borderCard }} bg-white shadow-sm overflow-hidden mb-5">
         {{-- Header Jenjang --}}
-        <div class="{{ $bgHeader }} px-5 py-3 border-b {{ $borderCard }} flex items-center justify-between gap-3">
+        <div class="{{ $bgHeader }} px-5 py-3 border-b {{ $borderCard }} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-center gap-2">
                 <h3 class="display-font text-base font-bold text-[#0d4a36]">{{ $j->nama }}</h3>
                 <span class="inline-flex items-center rounded-full {{ $chipColor }} px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide">
                     {{ $items->total() }} pendaftar
                 </span>
             </div>
+
+            {{-- Dropdown KHUSUS tabel ini + Custom Input --}}
+            <form method="GET" action="{{ route('admin.pendaftaran.index') }}" class="flex items-center gap-2">
+                @foreach(request()->except('per_page', 'page_' . $jenjangId) as $key => $value)
+                    @if(is_array($value))
+                        @foreach($value as $k => $v)
+                            <input type="hidden" name="{{ $key }}[{{ $k }}]" value="{{ $v }}">
+                        @endforeach
+                    @else
+                        <input type="hidden" name="{{ $key }}" value="{{ $value }}">
+                    @endif
+                @endforeach
+                
+                <label class="text-[10px] font-bold text-[#244535] whitespace-nowrap">Tampilkan:</label>
+                
+                {{-- Select Utama --}}
+                <select name="per_page" id="per_page_select_{{ $jenjangId }}" class="rounded border border-[#d6dccf] px-2 py-1 text-[11px]"
+                        onchange="toggleCustomInput_{{ $jenjangId }}(this)">
+                    @foreach([10, 25, 50, 100] as $num)
+                        <option value="{{ $num }}" {{ $currentPerPage == $num ? 'selected' : '' }}>
+                            {{ $num }}
+                        </option>
+                    @endforeach
+                    <option value="custom" {{ $isCustom ? 'selected' : '' }}>Custom</option>
+                </select>
+
+                {{-- Input Manual (Hanya muncul jika pilih Custom) --}}
+                <div id="custom_input_wrapper_{{ $jenjangId }}" class="{{ $isCustom ? 'flex' : 'hidden' }} items-center gap-1">
+                    <input type="number" id="per_page_custom_{{ $jenjangId }}" 
+                           value="{{ $isCustom ? $currentPerPage : '' }}" 
+                           placeholder="Angka..." min="1" max="500"
+                           class="w-16 rounded border border-[#d6dccf] px-2 py-1 text-[11px]"
+                           onkeypress="if(event.key === 'Enter') { event.preventDefault(); submitCustom_{{ $jenjangId }}(this.form); }">
+                    <button type="button" onclick="submitCustom_{{ $jenjangId }}(this.form)" 
+                            class="bg-[#0d4a36] text-white rounded px-2 py-1 text-[10px] font-bold hover:bg-[#176346]">
+                        Set
+                    </button>
+                </div>
+            </form>
         </div>
 
         {{-- Tabel --}}
@@ -587,12 +682,13 @@
                 <form id="quick-form-verifikasi" class="space-y-4 ajax-form">
                     @csrf @method('PATCH')
                     <div>
-                        <label class="mb-1.5 block text-xs font-bold text-[#244535]">Status Verifikasi</label>
-                        <select name="status_verifikasi" id="quick-verifikasi" class="field-control">
+                        <label class="mb-2 block text-xs font-bold text-[#244535]">Status Verifikasi</label>
+                        <div class="radio-btn-group">
                             @foreach (['Menunggu Verifikasi', 'Terverifikasi', 'Perlu Perbaikan'] as $s)
-                                <option value="{{ $s }}">{{ $s }}</option>
+                                <input type="radio" name="status_verifikasi" id="quick-verif-{{ Str::slug($s) }}" value="{{ $s }}">
+                                <label for="quick-verif-{{ Str::slug($s) }}">{{ $s }}</label>
                             @endforeach
-                        </select>
+                        </div>
                     </div>
                     <div>
                         <label class="mb-1.5 block text-xs font-bold text-[#244535]">Catatan (opsional)</label>
@@ -609,19 +705,20 @@
                 <form id="quick-form-ujian" class="space-y-4 ajax-form">
                     @csrf @method('PATCH')
                     <div>
-                        <label class="mb-1.5 block text-xs font-bold text-[#244535]">Status Ujian</label>
-                        <select name="status_ujian" id="quick-ujian" class="field-control">
+                        <label class="mb-2 block text-xs font-bold text-[#244535]">Status Ujian</label>
+                        <div class="radio-btn-group">
                             @foreach (['Belum Dijadwalkan', 'Terjadwal', 'Sudah Ujian'] as $s)
-                                <option value="{{ $s }}">{{ $s }}</option>
+                                <input type="radio" name="status_ujian" id="quick-ujian-{{ Str::slug($s) }}" value="{{ $s }}">
+                                <label for="quick-ujian-{{ Str::slug($s) }}">{{ $s }}</label>
                             @endforeach
-                        </select>
+                        </div>
                     </div>
                     <div class="grid gap-3 sm:grid-cols-2">
-                        <div>
+                        <div id="wrapper-tanggal-ujian" class="hidden">
                             <label class="mb-1.5 block text-xs font-bold text-[#244535]">Tanggal Ujian</label>
                             <input type="date" name="tanggal_ujian" id="quick-tanggal-ujian" class="field-control">
                         </div>
-                        <div>
+                        <div id="wrapper-nilai-ujian" class="hidden">
                             <label class="mb-1.5 block text-xs font-bold text-[#244535]">Nilai Ujian</label>
                             <input type="text" name="nilai_ujian" id="quick-nilai" placeholder="85" class="field-control">
                         </div>
@@ -637,12 +734,13 @@
                 <form id="quick-form-kelulusan" class="space-y-4 ajax-form">
                     @csrf @method('PATCH')
                     <div>
-                        <label class="mb-1.5 block text-xs font-bold text-[#244535]">Status Kelulusan</label>
-                        <select name="status_kelulusan" id="quick-kelulusan" class="field-control">
+                        <label class="mb-2 block text-xs font-bold text-[#244535]">Status Kelulusan</label>
+                        <div class="radio-btn-group">
                             @foreach (['Menunggu Hasil', 'Lulus', 'Tidak Lulus'] as $s)
-                                <option value="{{ $s }}">{{ $s }}</option>
+                                <input type="radio" name="status_kelulusan" id="quick-lulus-{{ Str::slug($s) }}" value="{{ $s }}">
+                                <label for="quick-lulus-{{ Str::slug($s) }}">{{ $s }}</label>
                             @endforeach
-                        </select>
+                        </div>
                     </div>
                     <button type="submit" class="btn-save w-full rounded-lg bg-[#0d4a36] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#176346] disabled:opacity-50 disabled:cursor-wait">
                         Simpan Kelulusan
@@ -655,12 +753,13 @@
                 <form id="quick-form-daftar-ulang" class="space-y-4 ajax-form">
                     @csrf @method('PATCH')
                     <div>
-                        <label class="mb-1.5 block text-xs font-bold text-[#244535]">Status Daftar Ulang</label>
-                        <select name="status_daftar_ulang" id="quick-daftar-ulang" class="field-control">
+                        <label class="mb-2 block text-xs font-bold text-[#244535]">Status Daftar Ulang</label>
+                        <div class="radio-btn-group">
                             @foreach (['Belum Dibuka', 'Belum Daftar Ulang', 'Sudah Daftar Ulang'] as $s)
-                                <option value="{{ $s }}">{{ $s }}</option>
+                                <input type="radio" name="status_daftar_ulang" id="quick-daftar-{{ Str::slug($s) }}" value="{{ $s }}">
+                                <label for="quick-daftar-{{ Str::slug($s) }}">{{ $s }}</label>
                             @endforeach
-                        </select>
+                        </div>
                     </div>
                     <div>
                         <label class="mb-1.5 block text-xs font-bold text-[#244535]">Link Form Daftar Ulang (opsional)</label>
@@ -721,6 +820,33 @@
 @endsection
 
 @push('scripts')
+{{-- SCRIPT UNTUK INPUT CUSTOM PER JENJANG --}}
+<script>
+    @foreach ($paginated as $jenjangId => $group)
+        function toggleCustomInput_{{ $jenjangId }}(select) {
+            const wrapper = document.getElementById('custom_input_wrapper_{{ $jenjangId }}');
+            if (select.value === 'custom') {
+                wrapper.classList.remove('hidden');
+                wrapper.classList.add('flex');
+                document.getElementById('per_page_custom_{{ $jenjangId }}').focus();
+            } else {
+                wrapper.classList.add('hidden');
+                wrapper.classList.remove('flex');
+                select.form.submit(); // Langsung submit jika pilih opsi biasa
+            }
+        }
+
+        function submitCustom_{{ $jenjangId }}(form) {
+            const customVal = document.getElementById('per_page_custom_{{ $jenjangId }}').value;
+            if (customVal > 0) {
+                // Ubah value select menjadi angka manual agar terbaca oleh controller
+                document.getElementById('per_page_select_{{ $jenjangId }}').value = customVal;
+                form.submit();
+            }
+        }
+    @endforeach
+</script>
+
 <script>
 (function () {
     'use strict';
@@ -757,6 +883,7 @@
         const row = document.querySelector(`tr[data-pendaftaran-id="${id}"]`);
         if (!row) return;
 
+        // 1. UPDATE PEMBAYARAN
         if (data.status_pembayaran !== undefined) {
             const cell = row.querySelector('[data-cell="pembayaran"]');
             if (cell) {
@@ -772,6 +899,7 @@
             }
         }
 
+        // 2. UPDATE VERIFIKASI
         if (data.status_verifikasi !== undefined) {
             const cell = row.querySelector('[data-cell="verifikasi"]');
             if (cell) {
@@ -786,76 +914,105 @@
             }
         }
 
+        // 3. UPDATE UJIAN
         if (data.status_ujian !== undefined) {
             const cell = row.querySelector('[data-cell="ujian"]');
             if (cell) {
-                const btn = cell.querySelector('.btn-quick-action');
-                if (btn) {
+                const bisaUjian = data.status_verifikasi === 'Terverifikasi'; 
+                if (bisaUjian) {
                     const label = data.nilai_ujian ? `Nilai ${data.nilai_ujian}` : data.status_ujian;
                     const cls = data.status_ujian === 'Sudah Ujian' ? 'bg-[#e8f4df] border-[#b9dca8] text-[#175b31]'
                               : data.status_ujian === 'Terjadwal' ? 'bg-[#e0f2fe] border-[#bae6fd] text-[#0369a1]'
                               : 'bg-[#fff2ca] border-[#f0e0a8] text-[#805500]';
-                    btn.className = 'btn-quick-action inline-flex items-center gap-1.5 rounded-lg border-2 px-3 py-1.5 text-xs font-bold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all ' + cls;
-                    btn.innerHTML = `<i data-lucide="clipboard-list" class="h-3.5 w-3.5"></i> ${label}`;
+                    cell.innerHTML = `
+                        <button type="button"
+                                class="btn-quick-action inline-flex items-center gap-1.5 rounded-lg border-2 px-3 py-1.5 text-xs font-bold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all ${cls}"
+                                title="Klik untuk atur ujian"
+                                data-quick-tab-target="ujian"
+                                data-id="${id}"
+                                data-ujian="${data.status_ujian}"
+                                data-nilai="${data.nilai_ujian || ''}">
+                            <i data-lucide="clipboard-list" class="h-3.5 w-3.5"></i>
+                            ${label}
+                        </button>
+                    `;
+                } else {
+                    cell.innerHTML = `
+                        <span class="inline-flex items-center gap-1.5 rounded-lg bg-[#edf1ec] border-2 border-[#d6dccf] px-3 py-1.5 text-xs font-bold text-[#617064] cursor-not-allowed"
+                              title="Verifikasi berkas dulu">
+                            <i data-lucide="lock" class="h-3.5 w-3.5"></i>
+                            ${data.status_ujian}
+                        </span>
+                    `;
                 }
             }
         }
 
+        // 4. UPDATE KELULUSAN
         if (data.status_kelulusan !== undefined) {
             const cell = row.querySelector('[data-cell="kelulusan"]');
             if (cell) {
-                const btn = cell.querySelector('.btn-quick-action');
-                if (btn) {
+                const bisaLulus = data.status_ujian === 'Sudah Ujian';
+                if (bisaLulus) {
                     const cls = data.status_kelulusan === 'Lulus' ? 'bg-[#e8f4df] border-[#b9dca8] text-[#175b31]'
                               : data.status_kelulusan === 'Tidak Lulus' ? 'bg-[#fff0ea] border-[#f2c1ae] text-[#963d21]'
                               : 'bg-[#fff2ca] border-[#f0e0a8] text-[#805500]';
-                    btn.className = 'btn-quick-action inline-flex items-center gap-1.5 rounded-lg border-2 px-3 py-1.5 text-xs font-bold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all ' + cls;
-                    btn.innerHTML = `<i data-lucide="award" class="h-3.5 w-3.5"></i> ${data.status_kelulusan}`;
+                    cell.innerHTML = `
+                        <button type="button"
+                                class="btn-quick-action inline-flex items-center gap-1.5 rounded-lg border-2 px-3 py-1.5 text-xs font-bold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all ${cls}"
+                                title="Klik untuk atur kelulusan"
+                                data-quick-tab-target="kelulusan"
+                                data-id="${id}"
+                                data-kelulusan="${data.status_kelulusan}">
+                            <i data-lucide="award" class="h-3.5 w-3.5"></i>
+                            ${data.status_kelulusan}
+                        </button>
+                    `;
+                } else {
+                    cell.innerHTML = `
+                        <span class="inline-flex items-center gap-1.5 rounded-lg bg-[#edf1ec] border-2 border-[#d6dccf] px-3 py-1.5 text-xs font-bold text-[#617064] cursor-not-allowed"
+                              title="Ujian belum selesai">
+                            <i data-lucide="lock" class="h-3.5 w-3.5"></i>
+                            ${data.status_kelulusan}
+                        </span>
+                    `;
                 }
             }
         }
 
+        // 5. UPDATE DAFTAR ULANG
         if (data.status_daftar_ulang !== undefined) {
             const cell = row.querySelector('[data-cell="daftar-ulang"]');
             if (cell) {
-                const btn = cell.querySelector('.btn-quick-action');
-                if (btn) {
+                const bisaDaftarUlang = data.status_kelulusan === 'Lulus';
+                if (bisaDaftarUlang) {
                     const cls = data.status_daftar_ulang === 'Sudah Daftar Ulang' ? 'bg-[#e8f4df] border-[#b9dca8] text-[#175b31]'
                               : data.status_daftar_ulang === 'Belum Daftar Ulang' ? 'bg-[#fff0ea] border-[#f2c1ae] text-[#963d21]'
                               : 'bg-[#edf1ec] border-[#d6dccf] text-[#617064]';
-                    btn.className = 'btn-quick-action inline-flex items-center gap-1.5 rounded-lg border-2 px-3 py-1.5 text-xs font-bold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all ' + cls;
-                    btn.innerHTML = `<i data-lucide="user-check" class="h-3.5 w-3.5"></i> ${data.status_daftar_ulang}`;
+                    cell.innerHTML = `
+                        <button type="button"
+                                class="btn-quick-action inline-flex items-center gap-1.5 rounded-lg border-2 px-3 py-1.5 text-xs font-bold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all ${cls}"
+                                title="Klik untuk atur daftar ulang"
+                                data-quick-tab-target="daftar-ulang"
+                                data-id="${id}"
+                                data-daftar-ulang="${data.status_daftar_ulang}">
+                            <i data-lucide="user-check" class="h-3.5 w-3.5"></i>
+                            ${data.status_daftar_ulang}
+                        </button>
+                    `;
+                } else {
+                    cell.innerHTML = `
+                        <span class="inline-flex items-center gap-1.5 rounded-lg bg-[#edf1ec] border-2 border-[#d6dccf] px-3 py-1.5 text-xs font-bold text-[#617064] cursor-not-allowed"
+                              title="Pendaftar belum lulus">
+                            <i data-lucide="lock" class="h-3.5 w-3.5"></i>
+                            ${data.status_daftar_ulang}
+                        </span>
+                    `;
                 }
             }
         }
 
         if (window.lucide) lucide.createIcons();
-
-        const anyBtn = row.querySelector('.btn-quick-action');
-        if (anyBtn) {
-            if (data.status_pembayaran !== undefined) {
-                anyBtn.dataset.statusPembayaran = data.status_pembayaran;
-                anyBtn.dataset.bisaVerifikasi = data.status_pembayaran === 'Terverifikasi' ? '1' : '0';
-            }
-            if (data.status_verifikasi !== undefined) {
-                anyBtn.dataset.verifikasi = data.status_verifikasi;
-                anyBtn.dataset.bisaUjian = data.status_verifikasi === 'Terverifikasi' ? '1' : '0';
-            }
-            if (data.status_ujian !== undefined) {
-                anyBtn.dataset.ujian = data.status_ujian;
-                anyBtn.dataset.bisaLulus = data.status_ujian === 'Sudah Ujian' ? '1' : '0';
-            }
-            if (data.status_kelulusan !== undefined) {
-                anyBtn.dataset.kelulusan = data.status_kelulusan;
-                anyBtn.dataset.bisaDaftarUlang = data.status_kelulusan === 'Lulus' ? '1' : '0';
-            }
-            if (data.status_daftar_ulang !== undefined) {
-                anyBtn.dataset.daftarUlang = data.status_daftar_ulang;
-            }
-            if (data.nilai_ujian !== undefined) {
-                anyBtn.dataset.nilai = data.nilai_ujian || '';
-            }
-        }
     }
 
     function updateTabStates(data) {
@@ -936,13 +1093,21 @@
         document.getElementById('quick-form-daftar-ulang').action = ROUTES.daftarUlang.replace(':id', data.id);
 
         quickTitle.textContent = data.nama + ' — ' + data.nomor;
-        document.getElementById('quick-verifikasi').value = data.verifikasi;
+        
+        const setRadioValue = (name, value) => {
+            const radio = document.querySelector(`input[name="${name}"][value="${value}"]`);
+            if (radio) radio.checked = true;
+        };
+
+        setRadioValue('status_verifikasi', data.verifikasi);
         document.getElementById('quick-catatan').value = data.catatan || '';
-        document.getElementById('quick-ujian').value = data.ujian;
+        
+        setRadioValue('status_ujian', data.ujian);
         document.getElementById('quick-tanggal-ujian').value = data.tanggalUjian || '';
         document.getElementById('quick-nilai').value = data.nilai || '';
-        document.getElementById('quick-kelulusan').value = data.kelulusan;
-        document.getElementById('quick-daftar-ulang').value = data.daftarUlang;
+        
+        setRadioValue('status_kelulusan', data.kelulusan);
+        setRadioValue('status_daftar_ulang', data.daftarUlang);
         document.getElementById('quick-tanggal-daftar-ulang').value = data.tanggalDaftarUlang || '';
         document.getElementById('quick-link-daftar-ulang').value = data.linkDaftarUlang || '';
 
@@ -984,6 +1149,8 @@
         else if (data.bisaDaftarUlang === '1') activateQuickTab('daftar-ulang');
         else activateQuickTab('verifikasi');
 
+        updateUjianFields();
+
         if (window.lucide) lucide.createIcons();
     }
 
@@ -992,6 +1159,48 @@
         quickModal.classList.remove('flex');
         document.body.style.overflow = '';
         currentPendaftaranId = null;
+    }
+
+    const tanggalUjianInput = document.getElementById('quick-tanggal-ujian');
+    const nilaiUjianInput = document.getElementById('quick-nilai');
+    const wrapperTanggal = document.getElementById('wrapper-tanggal-ujian');
+    const wrapperNilai = document.getElementById('wrapper-nilai-ujian');
+
+    function updateUjianFields() {
+        const checkedRadio = document.querySelector('input[name="status_ujian"]:checked');
+        if (!checkedRadio) return;
+        
+        const status = checkedRadio.value;
+
+        if (status === 'Belum Dijadwalkan') {
+            wrapperTanggal.classList.add('hidden');
+            wrapperNilai.classList.add('hidden');
+            tanggalUjianInput.value = '';
+            nilaiUjianInput.value = '';
+        } else if (status === 'Terjadwal') {
+            wrapperTanggal.classList.remove('hidden');
+            wrapperNilai.classList.add('hidden');
+            nilaiUjianInput.value = '';
+        } else if (status === 'Sudah Ujian') {
+            wrapperTanggal.classList.remove('hidden');
+            wrapperNilai.classList.remove('hidden');
+        }
+    }
+
+    document.querySelectorAll('input[name="status_ujian"]').forEach(radio => {
+        radio.addEventListener('change', updateUjianFields);
+    });
+
+    if (tanggalUjianInput) {
+        tanggalUjianInput.addEventListener('change', function () {
+            if (this.value !== '') {
+                const radioTerjadwal = document.querySelector('input[name="status_ujian"][value="Terjadwal"]');
+                if (radioTerjadwal) {
+                    radioTerjadwal.checked = true;
+                    updateUjianFields();
+                }
+            }
+        });
     }
 
     document.querySelectorAll('.ajax-form').forEach(form => {
