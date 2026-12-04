@@ -91,6 +91,18 @@ class PendaftaranController extends Controller
 
             $jenjang   = Jenjang::findOrFail($request->jenjang_id);
             $gelombang = GelombangPendaftaran::findOrFail($request->gelombang_id);
+
+            // Guard: pastikan gelombang masih buka
+            if (!$gelombang->isOpen()) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'errors'  => [
+                        'gelombang_id' => ['Gelombang pendaftaran sudah ditutup. Silakan pilih gelombang lain.'],
+                    ],
+                ], 422);
+            }
+
             $nomor     = Pendaftaran::generateNomor($jenjang->kode);
 
             $passwordPlain = User::generatePasswordFromBirthdate($request->tanggal_lahir);
@@ -254,7 +266,19 @@ class PendaftaranController extends Controller
     {
         $gelombang = GelombangPendaftaran::where('jenjang_id', $jenjangId)
             ->orderBy('tanggal_mulai')
-            ->get(['id', 'nama', 'biaya', 'tanggal_mulai', 'tanggal_selesai', 'tanggal_ujian', 'aktif']);
+            ->get(['id', 'nama', 'biaya', 'tanggal_mulai', 'tanggal_selesai', 'tanggal_ujian', 'aktif'])
+            ->map(function ($g) {
+                return [
+                    'id'              => $g->id,
+                    'nama'            => $g->nama,
+                    'biaya'           => $g->biaya,
+                    'tanggal_mulai'   => $g->tanggal_mulai?->format('Y-m-d'),
+                    'tanggal_selesai' => $g->tanggal_selesai?->format('Y-m-d'),
+                    'tanggal_ujian'   => $g->tanggal_ujian?->format('Y-m-d'),
+                    'aktif'           => $g->aktif,
+                    'is_open'         => $g->isOpen(),   // ← TAMBAHAN
+                ];
+            });
 
         return response()->json($gelombang);
     }

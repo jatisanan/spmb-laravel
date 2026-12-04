@@ -358,19 +358,18 @@
                     <h3 class="display-font text-xl sm:text-2xl font-bold text-[#0d4a36]">{{ $j->nama }}</h3>
                     <div class="mt-4 sm:mt-5 space-y-3">
                         @foreach ($j->gelombang as $g)
-                            @php $aktif = $g->aktif; @endphp
+                            @php $terbuka = $g->isOpen(); @endphp
                             <div class="rounded-xl p-3.5 sm:p-4 transition
-                                {{ $aktif
+                                {{ $terbuka
                                     ? 'bg-[#f4f8ee] border border-[#dce6d3]'
                                     : 'bg-[#f6f6f6] border border-dashed border-[#d6dccf] opacity-75' }}">
-
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <strong class="text-sm sm:text-base {{ $aktif ? 'text-[#0d4a36]' : 'text-[#617064]' }}">
+                                        <strong class="text-sm sm:text-base {{ $terbuka ? 'text-[#0d4a36]' : 'text-[#617064]' }}">
                                             {{ $g->nama }}
                                         </strong>
 
-                                        @if ($aktif)
+                                        @if ($terbuka)
                                             <span class="inline-flex items-center gap-1 rounded-full bg-[#e8f4df] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#175b31]">
                                                 <span class="relative flex h-1.5 w-1.5">
                                                     <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#5d9f3f] opacity-75"></span>
@@ -386,17 +385,17 @@
                                         @endif
                                     </div>
 
-                                    <span class="text-xs sm:text-sm {{ $aktif ? 'text-[#506056]' : 'text-[#8a9490]' }}">
+                                    <span class="text-xs sm:text-sm {{ $terbuka ? 'text-[#506056]' : 'text-[#8a9490]' }}">
                                         {{ $g->tanggal_mulai->isoFormat('D MMM') }} – {{ $g->tanggal_selesai->isoFormat('D MMM Y') }}
                                     </span>
                                 </div>
 
-                                <p class="mt-2 text-xs sm:text-sm {{ $aktif ? 'text-[#506056]' : 'text-[#8a9490]' }}">
+                                <p class="mt-2 text-xs sm:text-sm {{ $terbuka ? 'text-[#506056]' : 'text-[#8a9490]' }}">
                                     Biaya pendaftaran: <strong>Rp{{ number_format($g->biaya, 0, ',', '.') }}</strong>
                                 </p>
 
                                 @if($g->tanggal_ujian)
-                                    <p class="mt-1 text-xs sm:text-sm {{ $aktif ? 'text-[#699944]' : 'text-[#a5b0a8]' }}">
+                                    <p class="mt-1 text-xs sm:text-sm {{ $terbuka ? 'text-[#699944]' : 'text-[#a5b0a8]' }}">
                                         Ujian: {{ $g->tanggal_ujian->isoFormat('D MMMM Y') }}
                                     </p>
                                 @endif
@@ -1297,8 +1296,8 @@
             data.forEach((g) => {
                 const opt = document.createElement('option');
                 opt.value = g.id;
-                const isAktif = g.aktif === true || g.aktif === 1 || g.aktif === '1';
-                if (isAktif) {
+                const terbuka = g.is_open === true;
+                if (terbuka) {
                     opt.textContent = `${g.nama} — Rp${Number(g.biaya).toLocaleString('id-ID')}`;
                 } else {
                     opt.textContent = `${g.nama} (TUTUP) — Rp${Number(g.biaya).toLocaleString('id-ID')}`;
@@ -1306,7 +1305,7 @@
                     opt.className = 'text-[#a5b0a8]';
                 }
                 opt.dataset.biaya = g.biaya;
-                opt.dataset.aktif = isAktif ? '1' : '0';
+                opt.dataset.aktif = terbuka ? '1' : '0';
                 gelombangSelect.appendChild(opt);
             });
             gelombangSelect.disabled = false;

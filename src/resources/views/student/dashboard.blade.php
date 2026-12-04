@@ -373,13 +373,13 @@
                         @if($pendaftaran->tanggal_ujian)
                             Jadwal ujian Anda: <strong>{{ $pendaftaran->tanggal_ujian->isoFormat('dddd, D MMMM Y') }}</strong>.
                         @endif
-                        Silakan download kartu ujian dan bawa saat ujian seleksi.
+                        Silakan lihat pratinjau dan download kartu ujian Anda.
                     </p>
                 </div>
-                <a href="{{ route('student.kartu.download') }}"
-                   class="inline-flex w-full sm:w-auto justify-center items-center gap-2 rounded-lg bg-[#0d4a36] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#176346] transition shrink-0">
-                    <i data-lucide="download" class="h-4 w-4"></i>
-                    Download Kartu Ujian
+                <a href="{{ route('student.kartu.index') }}"
+                   class="inline-flex w-full sm:w-auto justify-center items-center gap-2 rounded-lg bg-[#0d4a36] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#176346] transition shrink-0 shadow-md">
+                    <i data-lucide="printer" class="h-4 w-4"></i>
+                    Lihat & Cetak Kartu Ujian
                 </a>
             </div>
         </div>

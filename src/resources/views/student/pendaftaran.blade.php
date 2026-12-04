@@ -139,9 +139,10 @@
             data.forEach(d => {
                 const o = document.createElement('option');
                 o.value = d.id;
-                const aktif = d.aktif === true || d.aktif === 1 || d.aktif === '1';
-                o.textContent = `${d.nama} — Rp${Number(d.biaya).toLocaleString('id-ID')}${aktif ? '' : ' (TUTUP)'}`;
-                if (!aktif) o.disabled = true;
+                // Pakai is_open dari server (sudah include cek tanggal + aktif)
+                const terbuka = d.is_open === true;
+                o.textContent = `${d.nama} — Rp${Number(d.biaya).toLocaleString('id-ID')}${terbuka ? '' : ' (TUTUP)'}`;
+                if (!terbuka) o.disabled = true;
                 o.dataset.biaya = d.biaya;
                 g.appendChild(o);
             });

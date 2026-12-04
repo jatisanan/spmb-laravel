@@ -66,8 +66,20 @@ class PendaftaranStudentController extends Controller
 
             $jenjang   = Jenjang::findOrFail($request->jenjang_id);
             $gelombang = GelombangPendaftaran::findOrFail($request->gelombang_id);
-            $nomor     = Pendaftaran::generateNomor($jenjang->kode);
 
+            // Guard: pastikan gelombang masih buka
+            if (!$gelombang->isOpen()) {
+                DB::rollBack();
+                return response()->json([
+                    'success' => false,
+                    'errors'  => [
+                        'gelombang_id' => ['Gelombang pendaftaran sudah ditutup. Silakan pilih gelombang lain.'],
+                    ],
+                ], 422);
+            }
+
+            $nomor     = Pendaftaran::generateNomor($jenjang->kode);
+            
             $pendaftaran = Pendaftaran::create([
                 'nomor_pendaftaran'   => $nomor,
                 'user_id'             => $user->id,

@@ -194,6 +194,24 @@ class PenggunaController extends Controller
             return back()->with('error', $msg);
         }
 
+                // ┌─────────────────────────────────────────────────────┐
+        // │  GUARD BARU: jangan nonaktifkan admin terakhir      │
+        // └─────────────────────────────────────────────────────┘
+        $isAdminRole = in_array($pengguna->role, ['admin', 'super_admin'], true);
+        $totalAdminAktif = User::whereIn('role', ['admin', 'super_admin'])
+            ->where('is_active', true)
+            ->count();
+
+        if ($isAdminRole && $pengguna->is_active && $totalAdminAktif <= 1) {
+            $msg = 'Tidak bisa menonaktifkan admin terakhir.';
+
+            if (request()->expectsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 422);
+            }
+
+            return back()->with('error', $msg);
+        }
+
         $pengguna->update(['is_active' => !$pengguna->is_active]);
 
         $status = $pengguna->is_active ? 'diaktifkan' : 'dinonaktifkan';
@@ -222,7 +240,13 @@ class PenggunaController extends Controller
             return back()->with('error', 'Anda tidak bisa menghapus akun sendiri.');
         }
 
-        if ($pengguna->isAdmin() && User::where('role', 'admin')->count() <= 1) {
+        // Guard: jangan hapus admin/super_admin terakhir
+        $isAdminRole = in_array($pengguna->role, ['admin', 'super_admin'], true);
+        $totalAdminAktif = User::whereIn('role', ['admin', 'super_admin'])
+            ->where('is_active', true)
+            ->count();
+
+        if ($isAdminRole && $totalAdminAktif <= 1) {
             return back()->with('error', 'Tidak bisa hapus admin terakhir.');
         }
 

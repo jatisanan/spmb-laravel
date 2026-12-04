@@ -177,12 +177,40 @@ class PembayaranController extends Controller
             'catatan_admin' => 'nullable|string|max:500',
         ]);
 
+        // ─────────────────────────────────────────────
+        // Simpan status lama untuk deteksi downgrade
+        // ─────────────────────────────────────────────
+        $statusLama = $pembayaran->status;
+
         $pembayaran->update([
             'status'        => $request->status,
             'catatan_admin' => $request->catatan_admin,
             'verified_by'   => auth()->id(),
             'verified_at'   => now(),
         ]);
+
+        // ─────────────────────────────────────────────
+        // Jika downgrade dari Terverifikasi → selain itu,
+        // reset SEMUA status pendaftaran (full reset)
+        // ─────────────────────────────────────────────
+        $isDowngrade = ($statusLama === 'Terverifikasi' && $request->status !== 'Terverifikasi');
+
+        if ($isDowngrade) {
+            $pendaftaran = $pembayaran->pendaftaran;
+
+            if ($pendaftaran && $pendaftaran->status_verifikasi === 'Terverifikasi') {
+                $pendaftaran->update([
+                    'status_verifikasi'   => 'Menunggu Verifikasi',
+                    'catatan_verifikasi'  => 'Verifikasi di-reset otomatis karena status pembayaran berubah dari Terverifikasi ke ' . $request->status . '.',
+                    'status_ujian'        => 'Belum Dijadwalkan',
+                    'tanggal_ujian'       => null,
+                    'nilai_ujian'         => null,
+                    'status_kelulusan'    => 'Menunggu Hasil',
+                    'status_daftar_ulang' => 'Belum Dibuka',
+                    'tanggal_daftar_ulang'=> null,
+                ]);
+            }
+        }
 
         if ($request->expectsJson()) {
             // Hitung ulang breakdown untuk jenjang SMP & SMA agar modal bisa update real-time

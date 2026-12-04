@@ -7,13 +7,13 @@ use App\Models\Jenjang;
 use App\Models\Pendaftaran;
 use App\Models\Pembayaran;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PendaftaranController extends Controller
 {
     public function index(Request $request)
     {
-        // 'berkas' ditambahkan agar kolom foto di tabel tidak N+1
         $baseQuery = Pendaftaran::with(['jenjang', 'gelombang', 'pembayaran', 'berkas']);
 
         if ($request->filled('q')) {
@@ -34,18 +34,14 @@ class PendaftaranController extends Controller
             END
         ")->get();
 
-        // Kalau filter jenjang dipilih, hanya proses jenjang itu
         $targetJenjangs = $request->filled('jenjang_id')
             ? $jenjangs->where('id', $request->jenjang_id)
             : $jenjangs;
 
-        // Ambil nilai per_page dari request, default 10, dan batasi hanya nilai yang diizinkan
         $perPage = (int) $request->input('per_page', 10);
-        // Batasi hanya angka positif yang masuk akal (misal maks 500 agar server tidak berat)
         if ($perPage < 1 || $perPage > 500) { 
             $perPage = 10;
         }
-
 
         $paginated = [];
         foreach ($targetJenjangs as $j) {
@@ -54,18 +50,14 @@ class PendaftaranController extends Controller
                 'items' => (clone $baseQuery)
                     ->where('jenjang_id', $j->id)
                     ->orderByDesc('nomor_pendaftaran')
-                    ->paginate($perPage, ['*'], 'page_' . $j->id) // <-- Gunakan $perPage
+                    ->paginate($perPage, ['*'], 'page_' . $j->id)
                     ->withQueryString(),
             ];
         }
 
-        // ============================================
-        // STATS + BREAKDOWN DEMOGRAFI PER JENJANG
-        // ============================================
         $smpIds = $jenjangs->filter(fn($j) => str_contains(strtolower($j->nama), 'smp'))->pluck('id');
         $smaIds = $jenjangs->filter(fn($j) => str_contains(strtolower($j->nama), 'sma'))->pluck('id');
 
-        // Helper: hitung total + L + P untuk sekumpulan jenjang_id
         $demo = function ($ids) {
             $base = Pendaftaran::whereIn('jenjang_id', $ids);
             return [
@@ -75,7 +67,6 @@ class PendaftaranController extends Controller
             ];
         };
 
-        // Helper: hitung berdasarkan status tertentu (opsional filter status)
         $demoByStatus = function ($ids, $column, $value) {
             $base = Pendaftaran::whereIn('jenjang_id', $ids)->where($column, $value);
             return [
@@ -86,22 +77,10 @@ class PendaftaranController extends Controller
         };
 
         $breakdown = [
-            'total' => [
-                'smp' => $demo($smpIds),
-                'sma' => $demo($smaIds),
-            ],
-            'verifikasi_terverifikasi' => [
-                'smp' => $demoByStatus($smpIds, 'status_verifikasi', 'Terverifikasi'),
-                'sma' => $demoByStatus($smaIds, 'status_verifikasi', 'Terverifikasi'),
-            ],
-            'verifikasi_menunggu' => [
-                'smp' => $demoByStatus($smpIds, 'status_verifikasi', 'Menunggu Verifikasi'),
-                'sma' => $demoByStatus($smaIds, 'status_verifikasi', 'Menunggu Verifikasi'),
-            ],
-            'lulus' => [
-                'smp' => $demoByStatus($smpIds, 'status_kelulusan', 'Lulus'),
-                'sma' => $demoByStatus($smaIds, 'status_kelulusan', 'Lulus'),
-            ],
+            'total' => ['smp' => $demo($smpIds), 'sma' => $demo($smaIds)],
+            'verifikasi_terverifikasi' => ['smp' => $demoByStatus($smpIds, 'status_verifikasi', 'Terverifikasi'), 'sma' => $demoByStatus($smaIds, 'status_verifikasi', 'Terverifikasi')],
+            'verifikasi_menunggu' => ['smp' => $demoByStatus($smpIds, 'status_verifikasi', 'Menunggu Verifikasi'), 'sma' => $demoByStatus($smaIds, 'status_verifikasi', 'Menunggu Verifikasi')],
+            'lulus' => ['smp' => $demoByStatus($smpIds, 'status_kelulusan', 'Lulus'), 'sma' => $demoByStatus($smaIds, 'status_kelulusan', 'Lulus')],
         ];
 
         $stats = [
@@ -115,9 +94,6 @@ class PendaftaranController extends Controller
         return view('admin.pendaftaran.index', compact('paginated', 'jenjangs', 'stats', 'perPage'));
     }
 
-    // ============================================
-    // SHOW — detail PENDAFTARAN
-    // ============================================
     public function show(Pendaftaran $pendaftaran)
     {
         $pendaftaran->load(['jenjang', 'gelombang', 'pembayaran.verifier', 'berkas']);
@@ -136,19 +112,13 @@ class PendaftaranController extends Controller
         return view('admin.pendaftaran.show', compact('pendaftaran'));
     }
 
-    // ============================================
-    // UPDATE VERIFIKASI
-    // Guard: Pembayaran harus Terverifikasi dulu
-    // ============================================
     public function updateVerifikasi(Request $request, Pendaftaran $pendaftaran)
     {
         $statusPembayaran = $pendaftaran->pembayaran?->status ?? 'Belum Bayar';
 
         if ($statusPembayaran !== 'Terverifikasi') {
-            $msg = 'Verifikasi pendaftaran belum bisa dilakukan. Pembayaran belum Terverifikasi (Status Pembayaran: ' . $statusPembayaran . ').';
-            if ($request->expectsJson()) {
-                return response()->json(['success' => false, 'message' => $msg], 422);
-            }
+            $msg = 'Verifikasi pendaftaran belum bisa dilakukan. Pembayaran belum Terverifikasi.';
+            if ($request->expectsJson()) return response()->json(['success' => false, 'message' => $msg], 422);
             return back()->with('error', $msg);
         }
 
@@ -173,16 +143,11 @@ class PendaftaranController extends Controller
         return back()->with('success', 'Status verifikasi berhasil diupdate.');
     }
 
-    // ============================================
-    // UPDATE UJIAN (guard: harus Terverifikasi)
-    // ============================================
     public function updateUjian(Request $request, Pendaftaran $pendaftaran)
     {
         if ($pendaftaran->status_verifikasi !== 'Terverifikasi') {
-            $msg = 'Ujian tidak bisa dijadwalkan. Verifikasi berkas terlebih dahulu (Status: ' . $pendaftaran->status_verifikasi . ').';
-            if ($request->expectsJson()) {
-                return response()->json(['success' => false, 'message' => $msg], 422);
-            }
+            $msg = 'Ujian tidak bisa dijadwalkan. Verifikasi berkas terlebih dahulu.';
+            if ($request->expectsJson()) return response()->json(['success' => false, 'message' => $msg], 422);
             return back()->with('error', $msg);
         }
 
@@ -209,16 +174,11 @@ class PendaftaranController extends Controller
         return back()->with('success', 'Data ujian berhasil diupdate.');
     }
 
-    // ============================================
-    // UPDATE KELULUSAN (guard: harus Sudah Ujian)
-    // ============================================
     public function updateKelulusan(Request $request, Pendaftaran $pendaftaran)
     {
         if ($pendaftaran->status_ujian !== 'Sudah Ujian') {
-            $msg = 'Kelulusan belum bisa diubah. Pendaftar harus menyelesaikan ujian terlebih dahulu (Status Ujian: ' . $pendaftaran->status_ujian . ').';
-            if ($request->expectsJson()) {
-                return response()->json(['success' => false, 'message' => $msg], 422);
-            }
+            $msg = 'Kelulusan belum bisa diubah. Pendaftar harus menyelesaikan ujian.';
+            if ($request->expectsJson()) return response()->json(['success' => false, 'message' => $msg], 422);
             return back()->with('error', $msg);
         }
 
@@ -241,16 +201,11 @@ class PendaftaranController extends Controller
         return back()->with('success', 'Status kelulusan berhasil diupdate.');
     }
 
-    // ============================================
-    // UPDATE DAFTAR ULANG (guard: harus Lulus)
-    // ============================================
     public function updateDaftarUlang(Request $request, Pendaftaran $pendaftaran)
     {
         if ($pendaftaran->status_kelulusan !== 'Lulus') {
-            $msg = 'Daftar ulang belum bisa diubah. Pendaftar harus dinyatakan LULUS terlebih dahulu (Status Kelulusan: ' . $pendaftaran->status_kelulusan . ').';
-            if ($request->expectsJson()) {
-                return response()->json(['success' => false, 'message' => $msg], 422);
-            }
+            $msg = 'Daftar ulang belum bisa diubah. Pendaftar belum LULUS.';
+            if ($request->expectsJson()) return response()->json(['success' => false, 'message' => $msg], 422);
             return back()->with('error', $msg);
         }
 
@@ -258,8 +213,6 @@ class PendaftaranController extends Controller
             'status_daftar_ulang' => 'required|in:Belum Dibuka,Sudah Daftar Ulang,Belum Daftar Ulang',
             'tanggal_daftar_ulang' => 'nullable|date',
             'link_daftar_ulang' => 'nullable|url|max:500',
-        ], [
-            'link_daftar_ulang.url' => 'Link harus berupa URL yang valid (contoh: https://...).',
         ]);
 
         $pendaftaran->update([
@@ -281,17 +234,32 @@ class PendaftaranController extends Controller
 
     /**
      * Data ringkas untuk update baris tabel via AJAX.
+     * PASTIKAN SEMUA FLAG "BISA_*" DIKIRIM AGAR JS BISA AUTO-SINKRON
      */
     private function rowData(Pendaftaran $p): array
     {
+        $statusPembayaran = $p->pembayaran?->status ?? 'Belum Bayar';
+
         return [
             'id' => $p->id,
+            'nomor' => $p->nomor_pendaftaran,
+            'nama' => $p->nama_lengkap,
+            'status_pembayaran' => $statusPembayaran,
             'status_verifikasi' => $p->status_verifikasi,
+            'catatan_verifikasi' => $p->catatan_verifikasi ?? '',
             'status_ujian' => $p->status_ujian,
+            'tanggal_ujian' => $p->tanggal_ujian?->format('Y-m-d') ?? '',
+            'nilai_ujian' => $p->nilai_ujian ?? '',
             'status_kelulusan' => $p->status_kelulusan,
             'status_daftar_ulang' => $p->status_daftar_ulang,
-            'nilai_ujian' => $p->nilai_ujian,
-            'status_pembayaran' => $p->pembayaran?->status ?? 'Belum Bayar',
+            'tanggal_daftar_ulang' => $p->tanggal_daftar_ulang?->format('Y-m-d') ?? '',
+            'link_daftar_ulang' => $p->link_daftar_ulang ?? '',
+            
+            // Flag Sinkronisasi UI
+            'bisa_verifikasi' => $statusPembayaran === 'Terverifikasi' ? '1' : '0',
+            'bisa_ujian' => $p->status_verifikasi === 'Terverifikasi' ? '1' : '0',
+            'bisa_lulus' => $p->status_ujian === 'Sudah Ujian' ? '1' : '0',
+            'bisa_daftar_ulang' => $p->status_kelulusan === 'Lulus' ? '1' : '0',
         ];
     }
 
@@ -304,9 +272,7 @@ class PendaftaranController extends Controller
         $nomor = $pendaftaran->nomor_pendaftaran;
         $pendaftaran->delete();
 
-        return redirect()
-            ->route('admin.pendaftaran.index')
-            ->with('success', "Pendaftaran {$nomor} berhasil dihapus.");
+        return redirect()->route('admin.pendaftaran.index')->with('success', "Pendaftaran {$nomor} berhasil dihapus.");
     }
 
     public function export(Request $request): StreamedResponse
@@ -319,12 +285,10 @@ class PendaftaranController extends Controller
         if ($request->filled('status_kelulusan')) $query->where('status_kelulusan', $request->status_kelulusan);
 
         $data = $query->latest()->get();
-
         $filename = 'pendaftar-SPMB-' . date('Y-m-d-His') . '.csv';
 
         return response()->streamDownload(function () use ($data) {
             $out = fopen('php://output', 'w');
-
             fputcsv($out, [
                 'Tanggal Daftar', 'Nomor Pendaftaran', 'NISN', 'Nama Lengkap',
                 'Jenis Kelamin', 'Tempat Lahir', 'Tanggal Lahir', 'Asal Sekolah',
@@ -340,62 +304,33 @@ class PendaftaranController extends Controller
             foreach ($data as $p) {
                 $bayar  = $p->pembayaran;
                 $jumlah = $bayar?->jumlah ?? $p->gelombang?->biaya ?? 0;
-
-                $clean = fn ($v) => $v === null
-                    ? ''
-                    : str_replace(["\r\n", "\r", "\n"], ' ', (string) $v);
-
+                $clean = fn ($v) => $v === null ? '' : str_replace(["\r\n", "\r", "\n"], ' ', (string) $v);
                 $asText = fn ($v) => '="' . str_replace('"', '""', (string) $v) . '"';
-
                 $metodeLabel = (string) ($bayar?->metode_label ?? '-');
                 $metodeLabel = str_replace(['—', '–', '−'], '-', $metodeLabel);
                 if (trim($metodeLabel) === '') $metodeLabel = '-';
 
                 fputcsv($out, [
-                    $p->created_at->format('Y-m-d H:i'),
-                    $asText($p->nomor_pendaftaran),
-                    $asText($p->nisn),
-                    $p->nama_lengkap,
-                    $p->jenis_kelamin,
-                    $p->tempat_lahir,
-                    $p->tanggal_lahir?->format('Y-m-d'),
-                    $p->asal_sekolah,
-                    $p->jenjang->nama,
-                    $p->gelombang?->nama ?? '-',
-                    $clean($p->nama_ayah),
-                    $clean($p->nama_ibu),
-                    $clean($p->nama_wali),
-                    $asText($p->no_whatsapp),
-                    $p->email,
-                    $clean($p->alamat),
-                    $bayar?->status ?? 'Belum Bayar',
-                    $jumlah,
-                    $metodeLabel,
+                    $p->created_at->format('Y-m-d H:i'), $asText($p->nomor_pendaftaran), $asText($p->nisn),
+                    $p->nama_lengkap, $p->jenis_kelamin, $p->tempat_lahir, $p->tanggal_lahir?->format('Y-m-d'),
+                    $p->asal_sekolah, $p->jenjang->nama, $p->gelombang?->nama ?? '-',
+                    $clean($p->nama_ayah), $clean($p->nama_ibu), $clean($p->nama_wali),
+                    $asText($p->no_whatsapp), $p->email, $clean($p->alamat),
+                    $bayar?->status ?? 'Belum Bayar', $jumlah, $metodeLabel,
                     $bayar?->bukti_path ? asset('storage/' . $bayar->bukti_path) : '-',
-                    $bayar?->uploaded_at?->format('Y-m-d H:i') ?? '-',
-                    $bayar?->verifier?->name ?? '-',
-                    $bayar?->verified_at?->format('Y-m-d H:i') ?? '-',
-                    $clean($bayar?->catatan_admin),
-                    $p->status_verifikasi,
-                    $p->status_ujian,
-                    $p->tanggal_ujian?->format('Y-m-d') ?? '-',
-                    $p->nilai_ujian ?? '-',
-                    $p->status_kelulusan,
-                    $p->status_daftar_ulang,
-                    $p->tanggal_daftar_ulang?->format('Y-m-d') ?? '-',
+                    $bayar?->uploaded_at?->format('Y-m-d H:i') ?? '-', $bayar?->verifier?->name ?? '-',
+                    $bayar?->verified_at?->format('Y-m-d H:i') ?? '-', $clean($bayar?->catatan_admin),
+                    $p->status_verifikasi, $p->status_ujian, $p->tanggal_ujian?->format('Y-m-d') ?? '-',
+                    $p->nilai_ujian ?? '-', $p->status_kelulusan, $p->status_daftar_ulang, $p->tanggal_daftar_ulang?->format('Y-m-d') ?? '-',
                 ]);
             }
-
             fclose($out);
-        }, $filename, [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-        ]);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function edit(Pendaftaran $pendaftaran)
     {
         $pendaftaran->load(['jenjang', 'gelombang', 'berkas', 'pembayaran']);
-
         $jenjangs = Jenjang::with(['gelombang' => function ($q) {
             $q->where('aktif', true)->orderBy('tanggal_mulai');
         }])->where('aktif', true)->get();
@@ -414,7 +349,10 @@ class PendaftaranController extends Controller
             'tempat_lahir'  => 'required|string|max:100',
             'asal_sekolah'  => 'required|string|max:150',
             'jenjang_id'    => 'required|exists:jenjangs,id',
-            'gelombang_id'  => 'required|exists:gelombang_pendaftarans,id',
+            'gelombang_id'  => [
+                'required',
+                Rule::exists('gelombang_pendaftarans', 'id')->where('jenjang_id', $request->jenjang_id),
+            ],
             'nama_ayah'     => 'required|string|max:100',
             'nama_ibu'      => 'required|string|max:100',
             'nama_wali'     => 'nullable|string|max:100',
@@ -429,27 +367,20 @@ class PendaftaranController extends Controller
                 'unique:pendaftarans,nomor_pendaftaran,' . $pendaftaran->id,
             ];
             $rules['tanggal_lahir'] = 'required|date';
-
             $userId = $pendaftaran->user_id;
             $rules['email'] = $userId
                 ? 'required|email|max:150|unique:users,email,' . $userId
                 : 'required|email|max:150|unique:users,email';
         }
 
-        $messages = [
-            'nomor_pendaftaran.regex' => 'Format nomor harus: SPMB-YYYY-KODE-0001 (contoh: SPMB-2026-SMP-0001).',
-        ];
-
+        $messages = ['nomor_pendaftaran.regex' => 'Format nomor harus: SPMB-YYYY-KODE-0001.'];
         $validated = $request->validate($rules, $messages);
-
         $pendaftaran->update($validated);
 
         if ($isSuperAdmin && $request->filled('email') && $pendaftaran->user) {
             $pendaftaran->user->update(['email' => $request->email]);
         }
 
-        return redirect()
-            ->route('admin.pendaftaran.show', $pendaftaran)
-            ->with('success', 'Data pendaftar berhasil diupdate.');
+        return redirect()->route('admin.pendaftaran.show', $pendaftaran)->with('success', 'Data pendaftar berhasil diupdate.');
     }
 }

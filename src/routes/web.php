@@ -111,10 +111,9 @@ Route::middleware(['auth', 'student'])
     ->name('student.')
     ->group(function () {
         Route::get('/dashboard', [\App\Http\Controllers\Student\DashboardController::class, 'index'])->name('dashboard');
-
         Route::post('/dashboard/upload-foto', [\App\Http\Controllers\Student\DashboardController::class, 'uploadFoto'])->name('dashboard.upload-foto');
         
-        // ── Form Pendaftaran (halaman sendiri) ──
+        // ── Form Pendaftaran ──
         Route::get('/pendaftaran', [\App\Http\Controllers\Student\PendaftaranStudentController::class, 'create'])->name('pendaftaran.create');
         Route::post('/pendaftaran', [\App\Http\Controllers\Student\PendaftaranStudentController::class, 'store'])->name('pendaftaran.store');
 
@@ -122,8 +121,10 @@ Route::middleware(['auth', 'student'])
         Route::get('/pembayaran', [\App\Http\Controllers\Student\PembayaranController::class, 'index'])->name('pembayaran.index');
         Route::post('/pembayaran/upload', [\App\Http\Controllers\Student\PembayaranController::class, 'uploadBukti'])->name('pembayaran.upload');
 
-        Route::get('/kartu/download', [\App\Http\Controllers\Student\KartuController::class, 'download'])->name('kartu.download');
+        // Kartu Ujian (BARU)
+        Route::get('/kartu', [\App\Http\Controllers\Student\KartuController::class, 'index'])->name('kartu.index'); // Halaman Preview
+        Route::get('/kartu/download', [\App\Http\Controllers\Student\KartuController::class, 'download'])->name('kartu.download'); // Proses PDF
     });
-
+    
 require __DIR__.'/auth.php';
 

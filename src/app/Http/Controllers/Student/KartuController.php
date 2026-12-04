@@ -10,29 +10,58 @@ use Illuminate\Support\Facades\Storage;
 
 class KartuController extends Controller
 {
-    public function download()
+    /**
+     * Halaman Preview Kartu Ujian (Ringan, tanpa render PDF)
+     */
+    public function index()
     {
         $user = Auth::user();
-        $pendaftaran = $user->pendaftaran;
+        $pendaftaran = $user->pendaftaran()->with(['jenjang', 'gelombang', 'berkas'])->first();
 
         if (!$pendaftaran) {
-            abort(404, 'Data pendaftaran tidak ditemukan.');
+            return redirect()->route('student.dashboard')->with('error', 'Data pendaftaran tidak ditemukan.');
         }
 
         if (!in_array($pendaftaran->status_ujian, ['Terjadwal', 'Sudah Ujian'])) {
-            return back()->with('error', 'Kartu ujian belum tersedia. Tunggu jadwal ujian dari admin.');
+            return redirect()->route('student.dashboard')->with('error', 'Kartu ujian belum tersedia. Tunggu jadwal dari admin.');
         }
 
-        $pendaftaran->load(['jenjang', 'gelombang']);
-
-        // === Semua info dari Pengaturan Situs ===
+        // Ambil informasi header untuk preview
         $info = [
-            // Header
+            'header_name' => PengaturanSitus::get('header_name', 'Jati Sanan'),
+            'yayasan_nama' => PengaturanSitus::get('yayasan_nama', 'Yayasan Pendidikan dan Dakwah Jati Sanan'),
+            'yayasan_tahun_ajaran' => PengaturanSitus::get('yayasan_tahun_ajaran', date('Y') . '/' . (date('Y') + 1)),
+            'header_logo_url' => PengaturanSitus::getImage('header_logo', 'images/logo.png'),
+        ];
+
+        // Ambil foto siswa (URL biasa untuk tag <img> di HTML)
+        $foto = $pendaftaran->berkas->firstWhere('jenis', 'foto');
+        $fotoUrl = $foto ? asset('storage/' . $foto->file_path) : null;
+
+        return view('student.kartu-preview', compact('pendaftaran', 'user', 'info', 'fotoUrl'));
+    }
+
+    /**
+     * Proses Download PDF (Berat, dijalankan hanya saat tombol diklik)
+     */
+    public function download()
+    {
+        set_time_limit(0);
+        ini_set('memory_limit', '512M');
+
+        $user = Auth::user();
+        $pendaftaran = $user->pendaftaran;
+
+        if (!$pendaftaran || !in_array($pendaftaran->status_ujian, ['Terjadwal', 'Sudah Ujian'])) {
+            return back()->with('error', 'Kartu ujian belum tersedia.');
+        }
+
+        $pendaftaran->load(['jenjang', 'gelombang', 'berkas']);
+
+        $info = [
             'header_kicker' => PengaturanSitus::get('header_kicker', 'Pondok Pesantren'),
             'header_name' => PengaturanSitus::get('header_name', 'Jati Sanan'),
             'logo_base64' => $this->getLogoBase64(),
-
-            // Yayasan
             'yayasan_nama' => PengaturanSitus::get('yayasan_nama', 'Yayasan Pendidikan dan Dakwah Jati Sanan'),
             'yayasan_singkat' => PengaturanSitus::get('yayasan_singkat', 'LPD Jati Sanan'),
             'yayasan_alamat' => PengaturanSitus::get('yayasan_alamat', ''),
@@ -43,9 +72,6 @@ class KartuController extends Controller
             'yayasan_tahun_ajaran' => PengaturanSitus::get('yayasan_tahun_ajaran', date('Y') . '/' . (date('Y') + 1)),
             'yayasan_kepala' => PengaturanSitus::get('yayasan_kepala', ''),
             'yayasan_nip_kepala' => PengaturanSitus::get('yayasan_nip_kepala', ''),
-
-            // Footer
-            'footer_title' => PengaturanSitus::get('footer_title', 'Pondok Pesantren Jati Sanan'),
         ];
 
         $pdf = Pdf::loadView('student.kartu-pdf', [
@@ -53,10 +79,10 @@ class KartuController extends Controller
             'user' => $user,
             'info' => $info,
             'tanggalCetak' => now()->isoFormat('D MMMM Y'),
+            'foto_base64' => $this->getFotoBase64($pendaftaran),
         ]);
 
         $pdf->setPaper('A4', 'portrait');
-
         $filename = 'kartu-ujian-' . $pendaftaran->nomor_pendaftaran . '.pdf';
 
         return $pdf->download($filename);
@@ -64,44 +90,91 @@ class KartuController extends Controller
 
     private function getLogoBase64(): ?string
     {
-        $path = PengaturanSitus::get('header_logo');
-
-        if (!$path) {
-            $fallback = public_path('images/logo.png');
-            if (file_exists($fallback)) {
-                return 'data:image/png;base64,' . base64_encode(file_get_contents($fallback));
+        try {
+            $path = PengaturanSitus::get('header_logo');
+            if (!$path) {
+                $fallback = public_path('images/logo.png');
+                return file_exists($fallback) ? 'data:image/png;base64,' . base64_encode(file_get_contents($fallback)) : null;
             }
-            return null;
-        }
-
-        if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
-            $content = @file_get_contents($path);
-            if ($content !== false) {
-                $mime = 'image/png';
-                if (str_contains($path, '.jpg') || str_contains($path, '.jpeg')) $mime = 'image/jpeg';
-                elseif (str_contains($path, '.webp')) $mime = 'image/webp';
-                elseif (str_contains($path, '.svg')) $mime = 'image/svg+xml';
-                return 'data:' . $mime . ';base64,' . base64_encode($content);
+            if (str_starts_with($path, 'http://') || str_starts_with($path, 'https://')) {
+                $content = @file_get_contents($path);
+                if ($content !== false) {
+                    $mime = 'image/png';
+                    if (str_contains($path, '.jpg') || str_contains($path, '.jpeg')) $mime = 'image/jpeg';
+                    elseif (str_contains($path, '.webp')) $mime = 'image/webp';
+                    return 'data:' . $mime . ';base64,' . base64_encode($content);
+                }
             }
-        }
-
-        if (Storage::disk('public')->exists($path)) {
-            $fullPath = storage_path('app/public/' . $path);
-            $mime = mime_content_type($fullPath) ?: 'image/png';
-            return 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($fullPath));
-        }
-
-        if (file_exists(public_path($path))) {
-            $fullPath = public_path($path);
-            $mime = mime_content_type($fullPath) ?: 'image/png';
-            return 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($fullPath));
-        }
-
+            if (Storage::disk('public')->exists($path)) {
+                return $this->compressImageToBase64(storage_path('app/public/' . $path));
+            }
+            if (file_exists(public_path($path))) {
+                return $this->compressImageToBase64(public_path($path));
+            }
+        } catch (\Exception $e) { \Log::error('Error logo: ' . $e->getMessage()); }
+        
         $fallback = public_path('images/logo.png');
-        if (file_exists($fallback)) {
-            return 'data:image/png;base64,' . base64_encode(file_get_contents($fallback));
+        return file_exists($fallback) ? 'data:image/png;base64,' . base64_encode(file_get_contents($fallback)) : null;
+    }
+
+    private function getFotoBase64($pendaftaran): ?string
+    {
+        $foto = $pendaftaran->berkas->firstWhere('jenis', 'foto');
+        if (!$foto || !Storage::disk('public')->exists($foto->file_path)) return null;
+        try {
+            return $this->compressImageToBase64(storage_path('app/public/' . $foto->file_path), 400);
+        } catch (\Exception $e) { return null; }
+    }
+
+    private function compressImageToBase64($filePath, $maxWidth = 300)
+    {
+        $imageInfo = @getimagesize($filePath);
+        if (!$imageInfo) return null;
+        $mime = $imageInfo['mime'];
+        $image = null;
+
+        switch ($mime) {
+            case 'image/jpeg':
+            case 'image/jpg':
+                $image = @imagecreatefromjpeg($filePath);
+                break;
+            case 'image/png':
+                $image = @imagecreatefrompng($filePath);
+                break;
+            case 'image/webp':
+                $image = @imagecreatefromwebp($filePath);
+                break;
+            default:
+                return 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($filePath));
+        }
+        if (!$image) return null;
+
+        $width = imagesx($image);
+        $height = imagesy($image);
+
+        // Hitung ukuran baru jika melebihi maxWidth
+        if ($width > $maxWidth) {
+            $newWidth = $maxWidth;
+            $newHeight = floor($height * ($maxWidth / $width));
+        } else {
+            $newWidth = $width;
+            $newHeight = $height;
         }
 
-        return null;
+        // Selalu buat kanvas baru dengan latar belakang PUTIH SOLID
+        // agar PNG/WebP transparan tidak berubah hitam saat disimpan ke JPEG
+        $tmp = imagecreatetruecolor($newWidth, $newHeight);
+        $white = imagecolorallocate($tmp, 255, 255, 255);
+        imagefill($tmp, 0, 0, $white);
+
+        imagecopyresampled($tmp, $image, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
+        imagedestroy($image);
+
+        ob_start();
+        imagejpeg($tmp, null, 85);
+        $imageData = ob_get_clean();
+        imagedestroy($tmp);
+
+        return 'data:image/jpeg;base64,' . base64_encode($imageData);
     }
 }

@@ -18,7 +18,6 @@ class Pembayaran extends Model
         'catatan_admin',
         'verified_by',
         'verified_at',
-        'status_pembayaran',
     ];
 
     protected $casts = [
