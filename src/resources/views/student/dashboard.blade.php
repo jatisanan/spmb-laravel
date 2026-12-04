@@ -276,7 +276,7 @@
                         {{ $pendaftaran->tanggal_ujian->isoFormat('D MMMM Y') }}
                     </p>
                 @endif
-                @if ($pendaftaran->nilai_ujian)
+                @if ($pendaftaran->nilai_ujian && ($pendaftaran->metode_ujian ?? 'link_eksternal') !== 'cbt_internal')
                     <p class="mt-2 text-xs font-bold text-[#0d4a36]">Nilai: {{ $pendaftaran->nilai_ujian }}</p>
                 @endif
             </div>
@@ -359,9 +359,10 @@
     </div>
 
     {{-- ============================================ --}}
-    {{-- TOMBOL DOWNLOAD KARTU UJIAN --}}
+    {{-- KARTU UJIAN & PORTAL MULAI UJIAN --}}
     {{-- ============================================ --}}
-    @if (in_array($pendaftaran->status_ujian, ['Terjadwal', 'Sudah Ujian']))
+    @if (in_array($pendaftaran->status_ujian, ['Terjadwal', 'Ujian Dibuka', 'Sudah Ujian']))
+        {{-- Card Cetak Kartu Ujian --}}
         <div class="rounded-2xl border border-[#d8ae45] bg-[#fff8dd] p-5 sm:p-6 mb-5">
             <div class="flex flex-col sm:flex-row sm:items-center gap-4">
                 <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#d8ae45]">
@@ -381,6 +382,77 @@
                     <i data-lucide="printer" class="h-4 w-4"></i>
                     Lihat & Cetak Kartu Ujian
                 </a>
+            </div>
+        </div>
+
+        {{-- Card Pelaksanaan / Portal Ujian --}}
+        @php
+            $ujianDibuka = $pendaftaran->status_ujian === 'Ujian Dibuka';
+            $ujianSelesai = $pendaftaran->status_ujian === 'Sudah Ujian';
+            $isCbt = ($pendaftaran->metode_ujian ?? 'link_eksternal') === 'cbt_internal';
+            $cbtSiap = $isCbt && $pendaftaran->ujian_paket_id;
+            $sedangMengerjakanCbt = $cbtSiap && $pendaftaran->ujianSesi?->status === 'sedang_ujian';
+            $targetUjianUrl = $isCbt ? route('student.cbt.lobby') : ($pendaftaran->link_ujian ?? '#');
+        @endphp
+
+        <div class="rounded-2xl border-2 {{ $ujianDibuka ? 'border-[#5d9f3f] bg-[#f4f9f0]' : ($ujianSelesai ? 'border-[#b9dca8] bg-[#e8f4df]' : 'border-[#cbd5e1] bg-[#f8fafc]') }} p-5 sm:p-6 mb-5">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+                <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full {{ $ujianDibuka ? 'bg-[#0d4a36] text-[#d8ae45]' : ($ujianSelesai ? 'bg-green-600 text-white' : 'bg-[#cbd5e1] text-[#64748b]') }}">
+                    <i data-lucide="{{ $ujianDibuka ? 'play-circle' : ($ujianSelesai ? 'check-circle-2' : 'clock') }}" class="h-6 w-6"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <p class="display-font text-lg font-bold text-[#0d4a36]">Ujian Penerimaan Masuk</p>
+                        @if($ujianDibuka)
+                            <span class="inline-flex items-center rounded-full bg-green-600 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white animate-pulse">
+                                {{ $sedangMengerjakanCbt ? 'Sedang Dikerjakan' : 'Sedang Berlangsung' }}
+                            </span>
+                        @elseif($ujianSelesai)
+                            <span class="inline-flex items-center rounded-full bg-green-700 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
+                                Selesai Dikerjakan
+                            </span>
+                        @else
+                            <span class="inline-flex items-center rounded-full bg-[#e2e8f0] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#475569]">
+                                Belum Dibuka Admin
+                            </span>
+                        @endif
+                    </div>
+
+                    <p class="mt-1 text-sm text-[#617064] leading-6">
+                        @if($ujianDibuka)
+                            @if($isCbt)
+                                Portal Ujian CBT sudah dibuka ({{ $pendaftaran->ujianPaket?->judul ?? 'CBT Internal' }}). Klik tombol di samping untuk {{ $sedangMengerjakanCbt ? 'melanjutkan' : 'memulai' }} ujian.
+                            @else
+                                Portal ujian sudah dibuka! Klik tombol di samping untuk mulai mengerjakan soal ujian (Form Ujian Online).
+                            @endif
+                        @elseif($ujianSelesai)
+                            Anda telah menyelesaikan ujian penerimaan. Silakan tunggu pengumuman kelulusan dari panitia.
+                        @else
+                            Tombol mulai ujian akan otomatis aktif pada jadwal ujian setelah panitia membuka sesi ujian.
+                        @endif
+                    </p>
+                </div>
+
+                @if($ujianDibuka)
+                    @if($cbtSiap || (!$isCbt && $pendaftaran->link_ujian))
+                        <a href="{{ $targetUjianUrl }}"
+                           @if(!$isCbt) target="_blank" rel="noopener noreferrer" @endif
+                           class="inline-flex w-full sm:w-auto justify-center items-center gap-2 rounded-lg bg-[#0d4a36] px-6 py-3 text-sm font-bold text-white hover:bg-[#176346] transition shrink-0 shadow-lg">
+                            <i data-lucide="{{ $isCbt ? 'monitor-play' : 'external-link' }}" class="h-4 w-4"></i>
+                            {{ $sedangMengerjakanCbt ? 'Lanjutkan Ujian CBT' : 'Mulai Ujian Sekarang' }}
+                        </a>
+                    @else
+                        <span class="inline-flex w-full sm:w-auto justify-center items-center gap-2 rounded-lg bg-[#cbd5e1] px-5 py-2.5 text-xs font-bold text-[#475569] cursor-not-allowed shrink-0">
+                            {{ $isCbt ? 'Paket Soal CBT Belum Dipilih Admin' : 'Link Ujian Belum Diisi Admin' }}
+                        </span>
+                    @endif
+                @elseif(!$ujianSelesai)
+                    <button type="button" disabled
+                            class="inline-flex w-full sm:w-auto justify-center items-center gap-2 rounded-lg bg-[#e2e8f0] border border-[#cbd5e1] px-5 py-2.5 text-sm font-bold text-[#94a3b8] cursor-not-allowed shrink-0">
+                        <i data-lucide="lock" class="h-4 w-4"></i>
+                        Ujian Belum Dibuka
+                    </button>
+                @endif
             </div>
         </div>
     @endif

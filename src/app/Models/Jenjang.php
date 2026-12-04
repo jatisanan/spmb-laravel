@@ -17,6 +17,11 @@ class Jenjang extends Model
         return $this->hasMany(GelombangPendaftaran::class);
     }
 
+    public function ujianPakets()
+    {
+        return $this->hasMany(UjianPaket::class);
+    }
+    
     public function pendaftarans()
     {
         return $this->hasMany(Pendaftaran::class);

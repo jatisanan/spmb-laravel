@@ -389,7 +389,7 @@
                         <label class="mb-1.5 block text-xs font-bold text-[#244535]">Status Ujian</label>
                         <select name="status_ujian" class="field-control"
                             {{ $pendaftaran->status_verifikasi !== 'Terverifikasi' ? 'disabled' : '' }}>
-                            @foreach (['Belum Dijadwalkan', 'Terjadwal', 'Sudah Ujian'] as $s)
+                            @foreach (['Belum Dijadwalkan', 'Terjadwal', 'Ujian Dibuka', 'Sudah Ujian'] as $s)
                                 <option value="{{ $s }}" @selected($pendaftaran->status_ujian === $s)>{{ $s }}</option>
                             @endforeach
                         </select>

@@ -15,7 +15,7 @@ class DashboardController extends Controller
         $user = auth()->user();
 
         $pendaftaran = $user->pendaftaran()
-            ->with(['jenjang', 'gelombang', 'pembayaran', 'berkas'])
+            ->with(['jenjang', 'gelombang', 'pembayaran', 'berkas', 'ujianPaket', 'ujianSesi'])
             ->first();
 
         $pengumuman = Pengumuman::published()

@@ -3,6 +3,7 @@
 use App\Http\Controllers\WelcomeController;
 use App\Http\Controllers\PendaftaranController;
 use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\Student\CbtUjianController; // <-- 1. DITAMBAHKAN
 use Illuminate\Support\Facades\Route;
 
 // ============ PUBLIK ============
@@ -30,7 +31,7 @@ Route::get('/gelombang/{jenjangId}', [PendaftaranController::class, 'getGelomban
 Route::get('/dashboard', function () {
     $user = auth()->user();
 
-    if ($user->canAccessAdmin()) {   // ← DIUBAH
+    if ($user->canAccessAdmin()) {
         return redirect()->route('admin.dashboard');
     }
 
@@ -87,7 +88,7 @@ Route::middleware(['auth', 'admin'])
 
         // ---------- Pengguna ----------
         Route::get('/pengguna', [\App\Http\Controllers\Admin\PenggunaController::class, 'index'])->name('pengguna.index');
-        Route::post('/pengguna', [\App\Http\Controllers\Admin\PenggunaController::class, 'store'])->name('pengguna.store'); // ← TAMBAH
+        Route::post('/pengguna', [\App\Http\Controllers\Admin\PenggunaController::class, 'store'])->name('pengguna.store');
         Route::get('/pengguna/{pengguna}', [\App\Http\Controllers\Admin\PenggunaController::class, 'show'])->name('pengguna.show');
         Route::patch('/pengguna/{pengguna}', [\App\Http\Controllers\Admin\PenggunaController::class, 'update'])->name('pengguna.update');
         Route::patch('/pengguna/{pengguna}/reset-password', [\App\Http\Controllers\Admin\PenggunaController::class, 'resetPassword'])->name('pengguna.reset-password');
@@ -99,6 +100,32 @@ Route::middleware(['auth', 'admin'])
         Route::get('/pembayaran/{pendaftaran}', [\App\Http\Controllers\Admin\PembayaranController::class, 'show'])->name('pembayaran.show');
         Route::patch('/pembayaran/{pembayaran}/verifikasi', [\App\Http\Controllers\Admin\PembayaranController::class, 'verifikasi'])->name('pembayaran.verifikasi');
 
+        // ---------- Ujian CBT (Paket & Bank Soal) ----------
+        Route::get('/cbt', [\App\Http\Controllers\Admin\UjianPaketController::class, 'index'])->name('cbt.index');
+        Route::post('/cbt/paket', [\App\Http\Controllers\Admin\UjianPaketController::class, 'storePaket'])->name('cbt.paket.store');
+        Route::patch('/cbt/paket/{paket}', [\App\Http\Controllers\Admin\UjianPaketController::class, 'updatePaket'])->name('cbt.paket.update');
+        Route::patch('/cbt/paket/{paket}/toggle', [\App\Http\Controllers\Admin\UjianPaketController::class, 'togglePaket'])->name('cbt.paket.toggle');
+        Route::delete('/cbt/paket/{paket}', [\App\Http\Controllers\Admin\UjianPaketController::class, 'destroyPaket'])->name('cbt.paket.destroy');
+
+        // ---------- Hasil & Rekap Ujian CBT ----------
+        Route::get('/cbt/hasil', [\App\Http\Controllers\Admin\UjianHasilController::class, 'index'])->name('cbt.hasil.index');
+        Route::get('/cbt/hasil/export', [\App\Http\Controllers\Admin\UjianHasilController::class, 'export'])->name('cbt.hasil.export');
+        Route::get('/cbt/hasil/{sesi}', [\App\Http\Controllers\Admin\UjianHasilController::class, 'show'])->name('cbt.hasil.show');
+        Route::delete('/cbt/hasil/{sesi}/reset', [\App\Http\Controllers\Admin\UjianHasilController::class, 'reset'])->name('cbt.hasil.reset');
+        
+        Route::get('/cbt/paket/{paket}/soal', [\App\Http\Controllers\Admin\UjianPaketController::class, 'showSoal'])->name('cbt.soal.index');
+        Route::post('/cbt/paket/{paket}/soal', [\App\Http\Controllers\Admin\UjianPaketController::class, 'storeSoal'])->name('cbt.soal.store');
+        Route::patch('/cbt/soal/{soal}', [\App\Http\Controllers\Admin\UjianPaketController::class, 'updateSoal'])->name('cbt.soal.update');
+        Route::delete('/cbt/soal/{soal}', [\App\Http\Controllers\Admin\UjianPaketController::class, 'destroySoal'])->name('cbt.soal.destroy');
+        
+        // ---------- Live Monitor Ujian CBT ----------
+        Route::get('/cbt/monitor', [\App\Http\Controllers\Admin\UjianHasilController::class, 'monitor'])->name('cbt.monitor');
+        Route::get('/cbt/monitor/data', [\App\Http\Controllers\Admin\UjianHasilController::class, 'monitorData'])->name('cbt.monitor.data');
+        Route::post('/cbt/monitor/{sesi}/paksa-selesai', [\App\Http\Controllers\Admin\UjianHasilController::class, 'paksaSelesai'])->name('cbt.monitor.paksa-selesai');
+        Route::post('/cbt/monitor/buka-massal', [\App\Http\Controllers\Admin\UjianHasilController::class, 'bukaUjianMassal'])->name('cbt.monitor.buka-massal');
+        Route::get('/cbt/monitor/list-data', [\App\Http\Controllers\Admin\UjianHasilController::class, 'monitorListData'])->name('cbt.monitor.list-data');
+        Route::post('/cbt/monitor/buka-satuan/{pendaftaran}', [\App\Http\Controllers\Admin\UjianHasilController::class, 'bukaSatuan'])->name('cbt.monitor.buka-satuan');
+        
         // ---------- Info Pembayaran ----------
         Route::get('/info-pembayaran', [\App\Http\Controllers\Admin\InfoPembayaranController::class, 'index'])->name('info-pembayaran.index');
         Route::get('/info-pembayaran/{gelombang}/edit', [\App\Http\Controllers\Admin\InfoPembayaranController::class, 'edit'])->name('info-pembayaran.edit');
@@ -121,10 +148,18 @@ Route::middleware(['auth', 'student'])
         Route::get('/pembayaran', [\App\Http\Controllers\Student\PembayaranController::class, 'index'])->name('pembayaran.index');
         Route::post('/pembayaran/upload', [\App\Http\Controllers\Student\PembayaranController::class, 'uploadBukti'])->name('pembayaran.upload');
 
-        // Kartu Ujian (BARU)
+        // Kartu Ujian
         Route::get('/kartu', [\App\Http\Controllers\Student\KartuController::class, 'index'])->name('kartu.index'); // Halaman Preview
         Route::get('/kartu/download', [\App\Http\Controllers\Student\KartuController::class, 'download'])->name('kartu.download'); // Proses PDF
+
+        // ── Ujian CBT ── (2 & 3. PLACEHOLDER DIGANTI DENGAN ROUTE CBT)
+        Route::prefix('ujian-cbt')->name('cbt.')->group(function () {
+            Route::get('/', [CbtUjianController::class, 'lobby'])->name('lobby');
+            Route::post('/mulai', [CbtUjianController::class, 'mulai'])->name('mulai');
+            Route::get('/ruang', [CbtUjianController::class, 'ruang'])->name('ruang');
+            Route::post('/simpan-jawaban', [CbtUjianController::class, 'simpanJawaban'])->name('simpan-jawaban');
+            Route::post('/selesai', [CbtUjianController::class, 'selesai'])->name('selesai');
+        });
     });
     
 require __DIR__.'/auth.php';
-

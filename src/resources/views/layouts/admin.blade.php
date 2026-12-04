@@ -143,6 +143,24 @@
                 <i data-lucide="clipboard-list" class="h-4 w-4 shrink-0"></i>
                 <span class="sidebar-label">Data Pendaftaran</span>
             </a>
+            <a href="{{ route('admin.cbt.index') }}"
+               class="sidebar-link {{ request()->routeIs('admin.cbt.index') || request()->routeIs('admin.cbt.paket.*') || request()->routeIs('admin.cbt.soal.*') ? 'active' : '' }}"
+               title="Ujian CBT">
+                <i data-lucide="file-question" class="h-4 w-4 shrink-0"></i>
+                <span class="sidebar-label">Ujian CBT</span>
+            </a>
+            <a href="{{ route('admin.cbt.monitor') }}"
+               class="sidebar-link {{ request()->routeIs('admin.cbt.monitor*') ? 'active' : '' }}"
+               title="Monitor Ujian">
+                <i data-lucide="activity" class="h-4 w-4 shrink-0"></i>
+                <span class="sidebar-label">Monitor Ujian</span>
+            </a>
+            <a href="{{ route('admin.cbt.hasil.index') }}"
+               class="sidebar-link {{ request()->routeIs('admin.cbt.hasil.*') ? 'active' : '' }}"
+               title="Hasil Ujian CBT">
+                <i data-lucide="bar-chart-3" class="h-4 w-4 shrink-0"></i>
+                <span class="sidebar-label">Hasil Ujian CBT</span>
+            </a>
             <a href="{{ route('admin.jenjang.index') }}"
                class="sidebar-link {{ request()->routeIs('admin.jenjang.*') ? 'active' : '' }}"
                title="Jenjang & Gelombang">

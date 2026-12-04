@@ -5,382 +5,441 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Jenjang;
 use App\Models\Pendaftaran;
-use App\Models\Pembayaran;
+use App\Models\UjianPaket;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\View\View;
 
 class PendaftaranController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request): View
     {
-        $baseQuery = Pendaftaran::with(['jenjang', 'gelombang', 'pembayaran', 'berkas']);
-
-        if ($request->filled('q')) {
-            $baseQuery->search($request->q);
-        }
-        if ($request->filled('status_verifikasi')) {
-            $baseQuery->where('status_verifikasi', $request->status_verifikasi);
-        }
-        if ($request->filled('status_kelulusan')) {
-            $baseQuery->where('status_kelulusan', $request->status_kelulusan);
-        }
-
-        $jenjangs = Jenjang::orderByRaw("
-            CASE
-                WHEN LOWER(nama) LIKE '%smp%' THEN 1
-                WHEN LOWER(nama) LIKE '%sma%' THEN 2
-                ELSE 3
-            END
-        ")->get();
-
-        $targetJenjangs = $request->filled('jenjang_id')
-            ? $jenjangs->where('id', $request->jenjang_id)
-            : $jenjangs;
-
-        $perPage = (int) $request->input('per_page', 10);
-        if ($perPage < 1 || $perPage > 500) { 
-            $perPage = 10;
-        }
+        $jenjangs = Jenjang::where('aktif', true)->orderBy('urutan')->get();
+        $perPage  = $request->input('per_page', 10);
 
         $paginated = [];
-        foreach ($targetJenjangs as $j) {
+
+        foreach ($jenjangs as $j) {
+            if ($request->filled('jenjang_id') && (int) $request->jenjang_id !== $j->id) {
+                continue;
+            }
+
+            $q = Pendaftaran::with(['jenjang', 'gelombang', 'pembayaran', 'berkas', 'ujianPaket'])
+                ->where('jenjang_id', $j->id);
+
+            if ($request->filled('status_verifikasi')) {
+                $q->where('status_verifikasi', $request->status_verifikasi);
+            }
+            if ($request->filled('status_kelulusan')) {
+                $q->where('status_kelulusan', $request->status_kelulusan);
+            }
+            if ($request->filled('q')) {
+                $search = $request->q;
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('nama_lengkap', 'like', "%{$search}%")
+                        ->orWhere('nomor_pendaftaran', 'like', "%{$search}%")
+                        ->orWhere('nisn', 'like', "%{$search}%")
+                        ->orWhere('no_whatsapp', 'like', "%{$search}%");
+                });
+            }
+
+            $items = $q->latest()->paginate($perPage, ['*'], 'page_' . $j->id)->withQueryString();
+
             $paginated[$j->id] = [
                 'jenjang' => $j,
-                'items' => (clone $baseQuery)
-                    ->where('jenjang_id', $j->id)
-                    ->orderByDesc('nomor_pendaftaran')
-                    ->paginate($perPage, ['*'], 'page_' . $j->id)
-                    ->withQueryString(),
+                'items'   => $items,
             ];
         }
 
-        $smpIds = $jenjangs->filter(fn($j) => str_contains(strtolower($j->nama), 'smp'))->pluck('id');
-        $smaIds = $jenjangs->filter(fn($j) => str_contains(strtolower($j->nama), 'sma'))->pluck('id');
-
-        $demo = function ($ids) {
-            $base = Pendaftaran::whereIn('jenjang_id', $ids);
-            return [
-                'total'     => (clone $base)->count(),
-                'laki'      => (clone $base)->where('jenis_kelamin', 'Laki-laki')->count(),
-                'perempuan' => (clone $base)->where('jenis_kelamin', 'Perempuan')->count(),
-            ];
-        };
-
-        $demoByStatus = function ($ids, $column, $value) {
-            $base = Pendaftaran::whereIn('jenjang_id', $ids)->where($column, $value);
-            return [
-                'total'     => (clone $base)->count(),
-                'laki'      => (clone $base)->where('jenis_kelamin', 'Laki-laki')->count(),
-                'perempuan' => (clone $base)->where('jenis_kelamin', 'Perempuan')->count(),
-            ];
-        };
-
-        $breakdown = [
-            'total' => ['smp' => $demo($smpIds), 'sma' => $demo($smaIds)],
-            'verifikasi_terverifikasi' => ['smp' => $demoByStatus($smpIds, 'status_verifikasi', 'Terverifikasi'), 'sma' => $demoByStatus($smaIds, 'status_verifikasi', 'Terverifikasi')],
-            'verifikasi_menunggu' => ['smp' => $demoByStatus($smpIds, 'status_verifikasi', 'Menunggu Verifikasi'), 'sma' => $demoByStatus($smaIds, 'status_verifikasi', 'Menunggu Verifikasi')],
-            'lulus' => ['smp' => $demoByStatus($smpIds, 'status_kelulusan', 'Lulus'), 'sma' => $demoByStatus($smaIds, 'status_kelulusan', 'Lulus')],
-        ];
+        // Ambil daftar paket CBT aktif dikelompokkan berdasarkan jenjang_id
+        $paketUjianByJenjang = UjianPaket::where('aktif', true)
+            ->withCount('soals')
+            ->orderBy('judul')
+            ->get()
+            ->groupBy('jenjang_id')
+            ->map(function ($list) {
+                return $list->map(fn ($p) => [
+                    'id'           => $p->id,
+                    'judul'        => $p->judul,
+                    'soals_count'  => $p->soals_count,
+                    'durasi_menit' => $p->durasi_menit,
+                ])->values();
+            });
 
         $stats = [
             'total'               => Pendaftaran::count(),
             'menunggu_verifikasi' => Pendaftaran::where('status_verifikasi', 'Menunggu Verifikasi')->count(),
             'terverifikasi'       => Pendaftaran::where('status_verifikasi', 'Terverifikasi')->count(),
             'lulus'               => Pendaftaran::where('status_kelulusan', 'Lulus')->count(),
-            'breakdown'           => $breakdown,
+            'breakdown'           => [
+                'total'                    => $this->breakdown(Pendaftaran::query()),
+                'verifikasi_menunggu'      => $this->breakdown(Pendaftaran::where('status_verifikasi', 'Menunggu Verifikasi')),
+                'verifikasi_terverifikasi' => $this->breakdown(Pendaftaran::where('status_verifikasi', 'Terverifikasi')),
+                'lulus'                    => $this->breakdown(Pendaftaran::where('status_kelulusan', 'Lulus')),
+            ],
         ];
 
-        return view('admin.pendaftaran.index', compact('paginated', 'jenjangs', 'stats', 'perPage'));
+        return view('admin.pendaftaran.index', compact('paginated', 'jenjangs', 'stats', 'paketUjianByJenjang'));
     }
 
-    public function show(Pendaftaran $pendaftaran)
+    private function breakdown($query): array
     {
-        $pendaftaran->load(['jenjang', 'gelombang', 'pembayaran.verifier', 'berkas']);
+        $rows = (clone $query)
+            ->join('jenjangs', 'pendaftarans.jenjang_id', '=', 'jenjangs.id')
+            ->selectRaw('LOWER(jenjangs.nama) as jenjang_nama, pendaftarans.jenis_kelamin, COUNT(*) as total')
+            ->groupBy('jenjang_nama', 'pendaftarans.jenis_kelamin')
+            ->get();
 
-        if (!$pendaftaran->pembayaran) {
-            $jumlah = $pendaftaran->gelombang?->biaya ?? 0;
-            Pembayaran::create([
-                'pendaftaran_id' => $pendaftaran->id,
-                'jumlah'         => $jumlah,
-                'status'         => 'Belum Bayar',
-            ]);
-            $pendaftaran->refresh();
-            $pendaftaran->load(['pembayaran.verifier']);
+        $out = [
+            'smp' => ['total' => 0, 'laki' => 0, 'perempuan' => 0],
+            'sma' => ['total' => 0, 'laki' => 0, 'perempuan' => 0],
+        ];
+
+        foreach ($rows as $row) {
+            $key = str_contains($row->jenjang_nama, 'smp')
+                ? 'smp'
+                : (str_contains($row->jenjang_nama, 'sma') ? 'sma' : null);
+
+            if (! $key) {
+                continue;
+            }
+
+            $count = (int) $row->total;
+            $out[$key]['total'] +=$count;
+
+            if ($row->jenis_kelamin === 'Laki-laki') {$out[$key]['laki'] +=$count;
+            } elseif ($row->jenis_kelamin === 'Perempuan') {$out[$key]['perempuan'] +=$count;
+            }
         }
 
+        return $out;
+    }
+
+    public function show(Pendaftaran $pendaftaran): View
+    {
+        $pendaftaran->load(['jenjang', 'gelombang', 'berkas', 'pembayaran', 'user', 'ujianPaket', 'ujianSesi']);
         return view('admin.pendaftaran.show', compact('pendaftaran'));
     }
 
-    public function updateVerifikasi(Request $request, Pendaftaran $pendaftaran)
+    public function edit(Pendaftaran $pendaftaran): View
     {
-        $statusPembayaran = $pendaftaran->pembayaran?->status ?? 'Belum Bayar';
-
-        if ($statusPembayaran !== 'Terverifikasi') {
-            $msg = 'Verifikasi pendaftaran belum bisa dilakukan. Pembayaran belum Terverifikasi.';
-            if ($request->expectsJson()) return response()->json(['success' => false, 'message' => $msg], 422);
-            return back()->with('error', $msg);
-        }
-
-        $request->validate([
-            'status_verifikasi' => 'required|in:Menunggu Verifikasi,Terverifikasi,Perlu Perbaikan',
-            'catatan_verifikasi' => 'nullable|string|max:500',
-        ]);
-
-        $pendaftaran->update([
-            'status_verifikasi' => $request->status_verifikasi,
-            'catatan_verifikasi' => $request->catatan_verifikasi,
-        ]);
-
-        if ($request->expectsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => 'Status verifikasi berhasil diupdate.',
-                'data' => $this->rowData($pendaftaran),
-            ]);
-        }
-
-        return back()->with('success', 'Status verifikasi berhasil diupdate.');
-    }
-
-    public function updateUjian(Request $request, Pendaftaran $pendaftaran)
-    {
-        if ($pendaftaran->status_verifikasi !== 'Terverifikasi') {
-            $msg = 'Ujian tidak bisa dijadwalkan. Verifikasi berkas terlebih dahulu.';
-            if ($request->expectsJson()) return response()->json(['success' => false, 'message' => $msg], 422);
-            return back()->with('error', $msg);
-        }
-
-        $request->validate([
-            'status_ujian' => 'required|in:Belum Dijadwalkan,Terjadwal,Sudah Ujian',
-            'tanggal_ujian' => 'nullable|date',
-            'nilai_ujian' => 'nullable|string|max:20',
-        ]);
-
-        $pendaftaran->update([
-            'status_ujian' => $request->status_ujian,
-            'tanggal_ujian' => $request->tanggal_ujian,
-            'nilai_ujian' => $request->nilai_ujian,
-        ]);
-
-        if ($request->expectsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => 'Data ujian berhasil diupdate.',
-                'data' => $this->rowData($pendaftaran),
-            ]);
-        }
-
-        return back()->with('success', 'Data ujian berhasil diupdate.');
-    }
-
-    public function updateKelulusan(Request $request, Pendaftaran $pendaftaran)
-    {
-        if ($pendaftaran->status_ujian !== 'Sudah Ujian') {
-            $msg = 'Kelulusan belum bisa diubah. Pendaftar harus menyelesaikan ujian.';
-            if ($request->expectsJson()) return response()->json(['success' => false, 'message' => $msg], 422);
-            return back()->with('error', $msg);
-        }
-
-        $request->validate([
-            'status_kelulusan' => 'required|in:Menunggu Hasil,Lulus,Tidak Lulus',
-        ]);
-
-        $pendaftaran->update([
-            'status_kelulusan' => $request->status_kelulusan,
-        ]);
-
-        if ($request->expectsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => 'Status kelulusan berhasil diupdate.',
-                'data' => $this->rowData($pendaftaran),
-            ]);
-        }
-
-        return back()->with('success', 'Status kelulusan berhasil diupdate.');
-    }
-
-    public function updateDaftarUlang(Request $request, Pendaftaran $pendaftaran)
-    {
-        if ($pendaftaran->status_kelulusan !== 'Lulus') {
-            $msg = 'Daftar ulang belum bisa diubah. Pendaftar belum LULUS.';
-            if ($request->expectsJson()) return response()->json(['success' => false, 'message' => $msg], 422);
-            return back()->with('error', $msg);
-        }
-
-        $request->validate([
-            'status_daftar_ulang' => 'required|in:Belum Dibuka,Sudah Daftar Ulang,Belum Daftar Ulang',
-            'tanggal_daftar_ulang' => 'nullable|date',
-            'link_daftar_ulang' => 'nullable|url|max:500',
-        ]);
-
-        $pendaftaran->update([
-            'status_daftar_ulang' => $request->status_daftar_ulang,
-            'tanggal_daftar_ulang' => $request->tanggal_daftar_ulang,
-            'link_daftar_ulang' => $request->link_daftar_ulang,
-        ]);
-
-        if ($request->expectsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => 'Status daftar ulang berhasil diupdate.',
-                'data' => $this->rowData($pendaftaran),
-            ]);
-        }
-
-        return back()->with('success', 'Status daftar ulang berhasil diupdate.');
-    }
-
-    /**
-     * Data ringkas untuk update baris tabel via AJAX.
-     * PASTIKAN SEMUA FLAG "BISA_*" DIKIRIM AGAR JS BISA AUTO-SINKRON
-     */
-    private function rowData(Pendaftaran $p): array
-    {
-        $statusPembayaran = $p->pembayaran?->status ?? 'Belum Bayar';
-
-        return [
-            'id' => $p->id,
-            'nomor' => $p->nomor_pendaftaran,
-            'nama' => $p->nama_lengkap,
-            'status_pembayaran' => $statusPembayaran,
-            'status_verifikasi' => $p->status_verifikasi,
-            'catatan_verifikasi' => $p->catatan_verifikasi ?? '',
-            'status_ujian' => $p->status_ujian,
-            'tanggal_ujian' => $p->tanggal_ujian?->format('Y-m-d') ?? '',
-            'nilai_ujian' => $p->nilai_ujian ?? '',
-            'status_kelulusan' => $p->status_kelulusan,
-            'status_daftar_ulang' => $p->status_daftar_ulang,
-            'tanggal_daftar_ulang' => $p->tanggal_daftar_ulang?->format('Y-m-d') ?? '',
-            'link_daftar_ulang' => $p->link_daftar_ulang ?? '',
-            
-            // Flag Sinkronisasi UI
-            'bisa_verifikasi' => $statusPembayaran === 'Terverifikasi' ? '1' : '0',
-            'bisa_ujian' => $p->status_verifikasi === 'Terverifikasi' ? '1' : '0',
-            'bisa_lulus' => $p->status_ujian === 'Sudah Ujian' ? '1' : '0',
-            'bisa_daftar_ulang' => $p->status_kelulusan === 'Lulus' ? '1' : '0',
-        ];
-    }
-
-    public function destroy(Pendaftaran $pendaftaran)
-    {
-        if (!auth()->user()->isSuperAdmin()) {
-            abort(403, 'Hapus pendaftaran hanya bisa dilakukan oleh Super Admin.');
-        }
-
-        $nomor = $pendaftaran->nomor_pendaftaran;
-        $pendaftaran->delete();
-
-        return redirect()->route('admin.pendaftaran.index')->with('success', "Pendaftaran {$nomor} berhasil dihapus.");
-    }
-
-    public function export(Request $request): StreamedResponse
-    {
-        $query = Pendaftaran::with(['jenjang', 'gelombang', 'pembayaran.verifier']);
-
-        if ($request->filled('q')) $query->search($request->q);
-        if ($request->filled('jenjang_id')) $query->where('jenjang_id', $request->jenjang_id);
-        if ($request->filled('status_verifikasi')) $query->where('status_verifikasi', $request->status_verifikasi);
-        if ($request->filled('status_kelulusan')) $query->where('status_kelulusan', $request->status_kelulusan);
-
-        $data = $query->latest()->get();
-        $filename = 'pendaftar-SPMB-' . date('Y-m-d-His') . '.csv';
-
-        return response()->streamDownload(function () use ($data) {
-            $out = fopen('php://output', 'w');
-            fputcsv($out, [
-                'Tanggal Daftar', 'Nomor Pendaftaran', 'NISN', 'Nama Lengkap',
-                'Jenis Kelamin', 'Tempat Lahir', 'Tanggal Lahir', 'Asal Sekolah',
-                'Jenjang', 'Gelombang', 'Nama Ayah', 'Nama Ibu', 'Nama Wali',
-                'No WhatsApp', 'Email', 'Alamat',
-                'Status Pembayaran', 'Jumlah Tagihan', 'Metode Pembayaran',
-                'Bukti Bayar', 'Tanggal Upload Bukti', 'Diverifikasi Oleh',
-                'Tanggal Verifikasi', 'Catatan Admin Pembayaran',
-                'Status Verifikasi', 'Status Ujian', 'Tanggal Ujian', 'Nilai Ujian',
-                'Status Kelulusan', 'Status Daftar Ulang', 'Tanggal Daftar Ulang',
-            ]);
-
-            foreach ($data as $p) {
-                $bayar  = $p->pembayaran;
-                $jumlah = $bayar?->jumlah ?? $p->gelombang?->biaya ?? 0;
-                $clean = fn ($v) => $v === null ? '' : str_replace(["\r\n", "\r", "\n"], ' ', (string) $v);
-                $asText = fn ($v) => '="' . str_replace('"', '""', (string) $v) . '"';
-                $metodeLabel = (string) ($bayar?->metode_label ?? '-');
-                $metodeLabel = str_replace(['—', '–', '−'], '-', $metodeLabel);
-                if (trim($metodeLabel) === '') $metodeLabel = '-';
-
-                fputcsv($out, [
-                    $p->created_at->format('Y-m-d H:i'), $asText($p->nomor_pendaftaran), $asText($p->nisn),
-                    $p->nama_lengkap, $p->jenis_kelamin, $p->tempat_lahir, $p->tanggal_lahir?->format('Y-m-d'),
-                    $p->asal_sekolah, $p->jenjang->nama, $p->gelombang?->nama ?? '-',
-                    $clean($p->nama_ayah), $clean($p->nama_ibu), $clean($p->nama_wali),
-                    $asText($p->no_whatsapp), $p->email, $clean($p->alamat),
-                    $bayar?->status ?? 'Belum Bayar', $jumlah, $metodeLabel,
-                    $bayar?->bukti_path ? asset('storage/' . $bayar->bukti_path) : '-',
-                    $bayar?->uploaded_at?->format('Y-m-d H:i') ?? '-', $bayar?->verifier?->name ?? '-',
-                    $bayar?->verified_at?->format('Y-m-d H:i') ?? '-', $clean($bayar?->catatan_admin),
-                    $p->status_verifikasi, $p->status_ujian, $p->tanggal_ujian?->format('Y-m-d') ?? '-',
-                    $p->nilai_ujian ?? '-', $p->status_kelulusan, $p->status_daftar_ulang, $p->tanggal_daftar_ulang?->format('Y-m-d') ?? '-',
-                ]);
-            }
-            fclose($out);
-        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
-    }
-
-    public function edit(Pendaftaran $pendaftaran)
-    {
-        $pendaftaran->load(['jenjang', 'gelombang', 'berkas', 'pembayaran']);
-        $jenjangs = Jenjang::with(['gelombang' => function ($q) {
-            $q->where('aktif', true)->orderBy('tanggal_mulai');
-        }])->where('aktif', true)->get();
-
+        $jenjangs = Jenjang::where('aktif', true)->orderBy('urutan')->get();
         return view('admin.pendaftaran.edit', compact('pendaftaran', 'jenjangs'));
     }
 
-    public function update(Request $request, Pendaftaran $pendaftaran)
+    public function update(Request $request, Pendaftaran$pendaftaran): RedirectResponse
     {
-        $isSuperAdmin = auth()->user()->isSuperAdmin();
+        $validated =$request->validate([
+            'jenjang_id'    => ['required', 'exists:jenjangs,id'],
+            'nama_lengkap'  => ['required', 'string', 'max:255'],
+            'nisn'          => ['required', 'string', 'max:20'],
+            'tempat_lahir'  => ['required', 'string', 'max:100'],
+            'tanggal_lahir' => ['required', 'date'],
+            'jenis_kelamin' => ['required', 'in:Laki-laki,Perempuan'],
+            'asal_sekolah'  => ['required', 'string', 'max:255'],
+            'alamat'        => ['required', 'string'],
+            'no_whatsapp'   => ['required', 'string', 'max:25'],
+            'email'         => ['nullable', 'email', 'max:255'],
+            'nama_ayah'     => ['nullable', 'string', 'max:255'],
+            'nama_ibu'      => ['nullable', 'string', 'max:255'],
+        ]);
 
-        $rules = [
-            'nama_lengkap'  => 'required|string|max:100',
-            'jenis_kelamin' => 'required|in:Laki-laki,Perempuan',
-            'nisn'          => 'required|string|size:10|unique:pendaftarans,nisn,' . $pendaftaran->id,
-            'tempat_lahir'  => 'required|string|max:100',
-            'asal_sekolah'  => 'required|string|max:150',
-            'jenjang_id'    => 'required|exists:jenjangs,id',
-            'gelombang_id'  => [
-                'required',
-                Rule::exists('gelombang_pendaftarans', 'id')->where('jenjang_id', $request->jenjang_id),
-            ],
-            'nama_ayah'     => 'required|string|max:100',
-            'nama_ibu'      => 'required|string|max:100',
-            'nama_wali'     => 'nullable|string|max:100',
-            'no_whatsapp'   => 'required|string|max:20',
-            'alamat'        => 'required|string|max:500',
-        ];
-
-        if ($isSuperAdmin) {
-            $rules['nomor_pendaftaran'] = [
-                'required', 'string', 'max:50',
-                'regex:/^SPMB-\d{4}-[A-Z]+-\d{4}$/',
-                'unique:pendaftarans,nomor_pendaftaran,' . $pendaftaran->id,
-            ];
-            $rules['tanggal_lahir'] = 'required|date';
-            $userId = $pendaftaran->user_id;
-            $rules['email'] = $userId
-                ? 'required|email|max:150|unique:users,email,' . $userId
-                : 'required|email|max:150|unique:users,email';
-        }
-
-        $messages = ['nomor_pendaftaran.regex' => 'Format nomor harus: SPMB-YYYY-KODE-0001.'];
-        $validated = $request->validate($rules, $messages);
         $pendaftaran->update($validated);
 
-        if ($isSuperAdmin && $request->filled('email') && $pendaftaran->user) {
-            $pendaftaran->user->update(['email' => $request->email]);
+        return redirect()
+            ->route('admin.pendaftaran.show', $pendaftaran)
+            ->with('success', 'Data pendaftar berhasil diperbarui.');
+    }
+
+    public function verifikasi(Request $request, Pendaftaran$pendaftaran): RedirectResponse|JsonResponse
+    {
+        $statusBayar =$pendaftaran->pembayaran?->status ?? 'Belum Bayar';
+        if ($statusBayar !== 'Terverifikasi') {$msg = 'Pembayaran pendaftar harus terverifikasi terlebih dahulu.';
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 422);
+            }
+            return back()->with('error', $msg);
         }
 
-        return redirect()->route('admin.pendaftaran.show', $pendaftaran)->with('success', 'Data pendaftar berhasil diupdate.');
+        $validated =$request->validate([
+            'status_verifikasi'  => ['required', 'in:Menunggu Verifikasi,Terverifikasi,Perlu Perbaikan'],
+            'catatan_verifikasi' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        if ($validated['status_verifikasi'] === 'Perlu Perbaikan') {$validated['status_ujian']         = 'Belum Dijadwalkan';
+            $validated['metode_ujian']         = 'link_eksternal';$validated['ujian_paket_id']       = null;
+            $validated['tanggal_ujian']        = null;
+            $validated['link_ujian']           = null;
+            $validated['nilai_ujian']          = null;
+            $validated['status_kelulusan']     = 'Menunggu Hasil';
+            $validated['status_daftar_ulang']  = 'Belum Dibuka';$validated['tanggal_daftar_ulang'] = null;
+            $validated['link_daftar_ulang']    = null;
+        }
+
+        $pendaftaran->update($validated);$pendaftaran->load(['pembayaran', 'jenjang']);
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Status verifikasi diperbarui.',
+                'data'    => $this->rowData($pendaftaran),
+            ]);
+        }
+
+        return back()->with('success', 'Status verifikasi diperbarui.');
+    }
+
+    public function updateUjian(Request $request, Pendaftaran$pendaftaran): RedirectResponse|JsonResponse
+    {
+        if ($pendaftaran->status_verifikasi !== 'Terverifikasi') {$msg = 'Pendaftar harus terverifikasi terlebih dahulu sebelum menjadwalkan ujian.';
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 422);
+            }
+            return back()->with('error', $msg);
+        }
+
+        $validated =$request->validate([
+            'status_ujian'   => ['required', 'in:Belum Dijadwalkan,Terjadwal,Ujian Dibuka,Sudah Ujian'],
+            'metode_ujian'   => ['nullable', 'in:link_eksternal,cbt_internal'],
+            'ujian_paket_id' => ['nullable', 'exists:ujian_pakets,id'],
+            'tanggal_ujian'  => ['nullable', 'date'],
+            'link_ujian'     => ['nullable', 'url', 'max:500'],
+            'nilai_ujian'    => ['nullable', 'string', 'max:20'],
+        ]);
+
+        $metode =$validated['metode_ujian'] ?? 'link_eksternal';
+
+        // Wajib pilih paket soal jika memakai CBT Internal dan status bukan Belum Dijadwalkan
+        if ($validated['status_ujian'] !== 'Belum Dijadwalkan' &&$metode === 'cbt_internal' && empty($validated['ujian_paket_id'])) {$msg = 'Silakan pilih Paket Soal CBT terlebih dahulu.';
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 422);
+            }
+            return back()->with('error', $msg);
+        }
+
+        if ($validated['status_ujian'] === 'Belum Dijadwalkan') {
+            $validated['metode_ujian']         = 'link_eksternal';$validated['ujian_paket_id']       = null;
+            $validated['tanggal_ujian']        = null;
+            $validated['link_ujian']           = null;
+            $validated['nilai_ujian']          = null;
+            $validated['status_kelulusan']     = 'Menunggu Hasil';
+            $validated['status_daftar_ulang']  = 'Belum Dibuka';$validated['tanggal_daftar_ulang'] = null;
+            $validated['link_daftar_ulang']    = null;
+        } elseif ($validated['status_ujian'] === 'Terjadwal' ||$validated['status_ujian'] === 'Ujian Dibuka') {
+            $validated['metode_ujian']         =$metode;
+            $validated['ujian_paket_id']       = $metode === 'cbt_internal' ? ($validated['ujian_paket_id'] ?? null) : null;
+            $validated['link_ujian']           = $metode === 'link_eksternal' ? ($validated['link_ujian'] ?? null) : null;
+            $validated['nilai_ujian']          = null;
+            $validated['status_kelulusan']     = 'Menunggu Hasil';
+            $validated['status_daftar_ulang']  = 'Belum Dibuka';$validated['tanggal_daftar_ulang'] = null;
+            $validated['link_daftar_ulang']    = null;
+        } else {
+            // Sudah Ujian
+            $validated['metode_ujian']   =$metode;
+            $validated['ujian_paket_id'] = $metode === 'cbt_internal' ? ($validated['ujian_paket_id'] ?? null) : null;
+            $validated['link_ujian']     = $metode === 'link_eksternal' ? ($validated['link_ujian'] ?? null) : null;
+        }
+
+        $pendaftaran->update($validated);$pendaftaran->load(['pembayaran', 'jenjang']);
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Data ujian diperbarui.',
+                'data'    => $this->rowData($pendaftaran),
+            ]);
+        }
+
+        return back()->with('success', 'Data ujian diperbarui.');
+    }
+
+    public function updateKelulusan(Request $request, Pendaftaran$pendaftaran): RedirectResponse|JsonResponse
+    {
+        if ($pendaftaran->status_ujian !== 'Sudah Ujian') {$msg = 'Ujian pendaftar harus sudah terlaksana terlebih dahulu.';
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 422);
+            }
+            return back()->with('error', $msg);
+        }
+
+        $validated =$request->validate([
+            'status_kelulusan' => ['required', 'in:Menunggu Hasil,Lulus,Tidak Lulus'],
+        ]);
+
+        if ($validated['status_kelulusan'] === 'Lulus' && $pendaftaran->status_daftar_ulang === 'Belum Dibuka') {$validated['status_daftar_ulang'] = 'Belum Daftar Ulang';
+        } elseif ($validated['status_kelulusan'] !== 'Lulus') {
+            $validated['status_daftar_ulang']  = 'Belum Dibuka';$validated['tanggal_daftar_ulang'] = null;
+            $validated['link_daftar_ulang']    = null;
+        }
+
+        $pendaftaran->update($validated);$pendaftaran->load(['pembayaran', 'jenjang']);
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Status kelulusan diperbarui.',
+                'data'    => $this->rowData($pendaftaran),
+            ]);
+        }
+
+        return back()->with('success', 'Status kelulusan diperbarui.');
+    }
+
+    public function updateDaftarUlang(Request $request, Pendaftaran$pendaftaran): RedirectResponse|JsonResponse
+    {
+        if ($pendaftaran->status_kelulusan !== 'Lulus') {$msg = 'Hanya pendaftar yang lulus yang bisa diatur daftar ulang.';
+            if ($request->wantsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 422);
+            }
+            return back()->with('error', $msg);
+        }
+
+        $validated =$request->validate([
+            'status_daftar_ulang'  => ['required', 'in:Belum Dibuka,Belum Daftar Ulang,Sudah Daftar Ulang'],
+            'tanggal_daftar_ulang' => ['nullable', 'date'],
+            'link_daftar_ulang'    => ['nullable', 'url', 'max:500'],
+        ]);
+
+        if ($validated['status_daftar_ulang'] !== 'Sudah Daftar Ulang') {$validated['tanggal_daftar_ulang'] = null;
+        }
+
+        $pendaftaran->update($validated);$pendaftaran->load(['pembayaran', 'jenjang']);
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Status daftar ulang diperbarui.',
+                'data'    => $this->rowData($pendaftaran),
+            ]);
+        }
+
+        return back()->with('success', 'Status daftar ulang diperbarui.');
+    }
+
+    public function destroy(Pendaftaran $pendaftaran): RedirectResponse
+    {
+        abort_unless(auth()->user()->isSuperAdmin(), 403, 'Hanya Super Admin yang bisa menghapus data pendaftar.');
+
+        $pendaftaran->load(['berkas', 'pembayaran']);
+
+        foreach ($pendaftaran->berkas as$b) {
+            if ($b->file_path) {
+                Storage::disk('public')->delete($b->file_path);
+            }
+        }
+
+        if ($pendaftaran->pembayaran?->bukti_bayar) {
+            Storage::disk('public')->delete($pendaftaran->pembayaran->bukti_bayar);
+        }
+
+        $nomor =$pendaftaran->nomor_pendaftaran;
+        $nama  =$pendaftaran->nama_lengkap;
+        $user  =$pendaftaran->user;
+
+        $pendaftaran->delete();
+
+        if ($user &&$user->role === 'student' && ! $user->pendaftaran) {$user->delete();
+        }
+
+        return redirect()
+            ->route('admin.pendaftaran.index')
+            ->with('success', "Pendaftar {$nomor} ({$nama}) berhasil dihapus.");
+    }
+
+    public function export(Request $request)
+    {
+        $query = Pendaftaran::with(['jenjang', 'gelombang', 'pembayaran']);
+
+        if ($request->filled('jenjang_id')) {
+            $query->where('jenjang_id',$request->jenjang_id);
+        }
+        if ($request->filled('status_verifikasi')) {
+            $query->where('status_verifikasi',$request->status_verifikasi);
+        }
+        if ($request->filled('status_kelulusan')) {
+            $query->where('status_kelulusan',$request->status_kelulusan);
+        }
+        if ($request->filled('q')) {
+            $search =$request->q;
+            $query->where(function ($sub) use ($search) {
+                $sub->where('nama_lengkap', 'like', "%{$search}%")
+                    ->orWhere('nomor_pendaftaran', 'like', "%{$search}%")
+                    ->orWhere('nisn', 'like', "%{$search}%")
+                    ->orWhere('no_whatsapp', 'like', "%{$search}%");
+            });
+        }
+
+        $rows =$query->latest()->get();
+
+        $filename = 'pendaftaran-spmb-' . date('Y-m-d') . '.csv';
+        $headers  = [
+            'Content-Type'        => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+        ];
+
+        $callback = function () use ($rows) {$out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+
+            fputcsv($out, [
+                'Nomor Pendaftaran', 'Jenjang', 'Gelombang', 'Nama Lengkap', 'NISN',
+                'Tempat Lahir', 'Tanggal Lahir', 'Jenis Kelamin', 'Asal Sekolah',
+                'Alamat', 'No WhatsApp', 'Email', 'Nama Ayah', 'Nama Ibu',
+                'Status Pembayaran', 'Verifikasi', 'Status Ujian', 'Metode Ujian',
+                'Tanggal Ujian', 'Link Ujian', 'Nilai Ujian', 'Kelulusan', 'Daftar Ulang', 'Tanggal Daftar',
+            ]);
+
+            foreach ($rows as$r) {
+                fputcsv($out, [$r->nomor_pendaftaran,
+                    $r->jenjang->nama,$r->gelombang?->nama,
+                    $r->nama_lengkap,$r->nisn,
+                    $r->tempat_lahir,$r->tanggal_lahir?->format('Y-m-d'),
+                    $r->jenis_kelamin,$r->asal_sekolah,
+                    $r->alamat,$r->no_whatsapp,
+                    $r->email,$r->nama_ayah,
+                    $r->nama_ibu,$r->pembayaran?->status ?? 'Belum Bayar',
+                    $r->status_verifikasi,
+                    $r->status_ujian,$r->metode_ujian ?? 'link_eksternal',
+                    $r->tanggal_ujian?->format('Y-m-d'),$r->link_ujian,
+                    $r->nilai_ujian,$r->status_kelulusan,
+                    $r->status_daftar_ulang,$r->created_at?->format('Y-m-d H:i'),
+                ]);
+            }
+
+            fclose($out);
+        };
+
+        return response()->stream($callback, 200,$headers);
+    }
+
+    private function rowData(Pendaftaran $p): array
+    {
+        $statusPembayaran =$p->pembayaran?->status ?? 'Belum Bayar';
+
+        return [
+            'id'                   => $p->id,
+            'jenjang_id'           => (string) $p->jenjang_id,
+            'jenjang_nama'         => $p->jenjang?->nama ?? '',
+            'nomor'                => $p->nomor_pendaftaran,
+            'nama'                 => $p->nama_lengkap,
+            'status_pembayaran'    => $statusPembayaran,
+            'status_verifikasi'    => $p->status_verifikasi,
+            'catatan_verifikasi'   => $p->catatan_verifikasi ?? '',
+            'status_ujian'         => $p->status_ujian,
+            'metode_ujian'         => $p->metode_ujian ?? 'link_eksternal',
+            'ujian_paket_id'       => $p->ujian_paket_id ? (string) $p->ujian_paket_id : '',
+            'tanggal_ujian'        => $p->tanggal_ujian?->format('Y-m-d') ?? '',
+            'link_ujian'           => $p->link_ujian ?? '',
+            'nilai_ujian'          => $p->nilai_ujian ?? '',
+            'status_kelulusan'     => $p->status_kelulusan,
+            'status_daftar_ulang'  => $p->status_daftar_ulang,
+            'tanggal_daftar_ulang' => $p->tanggal_daftar_ulang?->format('Y-m-d') ?? '',
+            'link_daftar_ulang'    => $p->link_daftar_ulang ?? '',
+            'bisa_verifikasi'      => $statusPembayaran === 'Terverifikasi' ? '1' : '0',
+            'bisa_ujian'           =>$p->status_verifikasi === 'Terverifikasi' ? '1' : '0',
+            'bisa_lulus'           => $p->status_ujian === 'Sudah Ujian' ? '1' : '0',
+            'bisa_daftar_ulang'    =>$p->status_kelulusan === 'Lulus' ? '1' : '0',
+        ];
     }
 }

@@ -2,28 +2,51 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class Pendaftaran extends Model
 {
-    protected $fillable = [
-        'nomor_pendaftaran', 'user_id', 'jenjang_id', 'gelombang_id',
-        'nama_lengkap', 'jenis_kelamin', 'nisn', 'tempat_lahir', 'tanggal_lahir',
-        'asal_sekolah', 'no_whatsapp', 'email', 'alamat',
+    use HasFactory;
 
-        'nama_ayah', 'nama_ibu', 'nama_wali',
-        'status_verifikasi', 'catatan_verifikasi',
-        'status_ujian', 'tanggal_ujian', 'nilai_ujian',
-        'status_kelulusan', 'status_daftar_ulang', 'tanggal_daftar_ulang',
+    protected $fillable = [
+        'nomor_pendaftaran',
+        'user_id',
+        'jenjang_id',
+        'gelombang_id',
+        'nama_lengkap',
+        'nisn',
+        'tempat_lahir',
+        'tanggal_lahir',
+        'jenis_kelamin',
+        'asal_sekolah',
+        'alamat',
+        'no_whatsapp',
+        'email',
+        'nama_ayah',
+        'nama_ibu',
+        'status_verifikasi',
+        'catatan_verifikasi',
+        'status_ujian',
+        'metode_ujian',
+        'ujian_paket_id',
+        'tanggal_ujian',
+        'link_ujian',
+        'nilai_ujian',
+        'status_kelulusan',
+        'status_daftar_ulang',
+        'tanggal_daftar_ulang',
         'link_daftar_ulang',
     ];
 
-    protected $casts = [
-        'tanggal_lahir'         => 'date',
-        'tanggal_ujian'         => 'date',
-        'tanggal_daftar_ulang'  => 'date',
-        'nilai_ujian'           => 'decimal:2',
-    ];
+    protected function casts(): array
+    {
+        return [
+            'tanggal_lahir' => 'date',
+            'tanggal_ujian' => 'date',
+            'tanggal_daftar_ulang' => 'date',
+        ];
+    }
 
     public function user()
     {
@@ -50,37 +73,29 @@ class Pendaftaran extends Model
         return $this->hasOne(Pembayaran::class);
     }
 
-    // ============================================
-    // ACCESSOR: foto siswa (dari berkas_pendaftarans)
-    // ============================================
-    public function getFotoAttribute()
+    public function ujianPaket()
     {
-        return $this->berkas->firstWhere('jenis', 'foto');
+        return $this->belongsTo(UjianPaket::class, 'ujian_paket_id');
+    }
+
+    public function ujianSesi()
+    {
+        return $this->hasOne(UjianSesi::class)->latestOfMany();
     }
 
     public static function generateNomor(string $kodeJenjang): string
     {
-        $tahun = now()->year;
-        $prefix = "SPMB-{$tahun}-" . strtoupper($kodeJenjang) . "-";
+        $tahun = date('Y');
+        $prefix = "SPMB-{$tahun}-{$kodeJenjang}-";
 
-        $last = self::where('nomor_pendaftaran', 'like', $prefix . '%')
+        $last = self::where('nomor_pendaftaran', 'like', "{$prefix}%")
             ->orderByDesc('id')
             ->first();
 
-        $urutan = $last ? ((int) substr($last->nomor_pendaftaran, -4)) + 1 : 1;
+        $nextNum = $last
+            ? ((int) substr($last->nomor_pendaftaran, -4)) + 1
+            : 1;
 
-        return $prefix . str_pad($urutan, 4, '0', STR_PAD_LEFT);
-    }
-
-    public function scopeSearch($query, ?string $keyword)
-    {
-        if (!$keyword) return $query;
-
-        return $query->where(function ($q) use ($keyword) {
-            $q->where('nomor_pendaftaran', 'like', "%{$keyword}%")
-              ->orWhere('nama_lengkap', 'like', "%{$keyword}%")
-              ->orWhere('nisn', 'like', "%{$keyword}%")
-              ->orWhere('no_whatsapp', 'like', "%{$keyword}%");
-        });
+        return $prefix . str_pad((string) $nextNum, 4, '0', STR_PAD_LEFT);
     }
 }
