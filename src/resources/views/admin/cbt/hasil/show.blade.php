@@ -13,6 +13,8 @@
     $skorTampil = fmod((float)$sesi->skor_akhir, 1) == 0
         ? (int) $sesi->skor_akhir
         : number_format((float)$sesi->skor_akhir, 2);
+
+    $adaUraian = $sesi->jawabans->contains(fn ($item) => (($item->snapshot_soal['jenis'] ?? 'pilihan_ganda') === 'uraian'));
 @endphp
 
 <div x-data="{ modalReset: false }" class="space-y-6">
@@ -41,6 +43,20 @@
             @endif
         </div>
     </div>
+
+    @if (session('success'))
+        <div class="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
+            {{ session('success') }}
+        </div>
+    @endif
+
+    @if ($errors->any())
+        <div class="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-800 space-y-1">
+            @foreach ($errors->all() as $err)
+                <p>• {{ $err }}</p>
+            @endforeach
+        </div>
+    @endif
 
     {{-- KARTU RINGKASAN SKOR --}}
     <div class="rounded-2xl border border-[#dce6d3] bg-white p-5 sm:p-6 shadow-sm">
@@ -80,98 +96,310 @@
     </div>
 
     {{-- DAFTAR LEMBAR JAWABAN PER NOMOR --}}
-    <div class="space-y-3.5">
-        <h3 class="display-font text-lg font-bold text-[#0d4a36]">Rincian Jawaban Per Nomor Soal</h3>
+    @if ($adaUraian)
+        <form method="POST" action="{{ route('admin.cbt.hasil.simpan-nilai-uraian', $sesi) }}" class="space-y-4">
+            @csrf
+    @else
+        <div class="space-y-3.5">
+    @endif
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="display-font text-lg font-bold text-[#0d4a36]">Rincian Jawaban Per Nomor Soal</h3>
+            @if ($adaUraian)
+                <button type="submit"
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-[#0d4a36] px-4 py-2 text-xs font-bold text-white hover:bg-[#176346] shadow-sm transition">
+                    <i data-lucide="save" class="h-4 w-4 text-[#e9d28b]"></i>
+                    Simpan Nilai Uraian
+                </button>
+            @endif
+        </div>
 
         @foreach ($sesi->jawabans as $jwb)
             @php
                 $soal = $jwb->soal;
-                $snap = $jwb->snapshot_soal ?? [];
-                $pertanyaanText = $soal?->pertanyaan ?? ($snap['pertanyaan'] ?? '(Pertanyaan telah dihapus)');
-                $kunci = $soal?->kunci_jawaban ?? ($snap['kunci_jawaban'] ?? '-');
+                $snap = is_array($jwb->snapshot_soal) ? $jwb->snapshot_soal : [];
+                $jenis = $snap['jenis'] ?? 'pilihan_ganda';
+                $pertanyaanText = $soal?->pertanyaan ?? ($soal?->pernyataan ?? ($snap['pertanyaan'] ?? ($snap['pernyataan'] ?? '(Pertanyaan telah dihapus)')));
                 $dipilih = $jwb->jawaban_dipilih;
-                $isKosong = empty($dipilih);
-                $isBenar = !$isKosong && strtoupper($dipilih) === strtoupper($kunci);
             @endphp
 
-            <div class="rounded-2xl border {{ $isKosong ? 'border-gray-300 bg-white' : ($isBenar ? 'border-emerald-300 bg-white' : 'border-rose-300 bg-white') }} p-5 shadow-sm">
-                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-[#edf0e9]">
-                    <div class="flex items-center gap-2">
-                        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0d4a36] text-xs font-bold text-white">
-                            {{ $jwb->nomor_urut }}
-                        </span>
-                        @if ($isKosong)
-                            <span class="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-bold text-gray-600">Tidak Dijawab</span>
-                        @elseif ($isBenar)
-                            <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">✓ Benar</span>
+            {{-- 1. SOAL URAIAN (KOREKSI / INPUT NILAI MANUAL) --}}
+            @if ($jenis === 'uraian')
+                @php
+                    $maxBobot = max(1, (float) ($snap['bobot_nilai'] ?? 1));
+                    $nilaiManual = $snap['nilai_manual'] ?? '';
+                    $sudahDinilai = $nilaiManual !== '' && $nilaiManual !== null;
+                @endphp
+                <div class="rounded-2xl border {{ $sudahDinilai ? 'border-emerald-300' : 'border-amber-300' }} bg-white p-5 shadow-sm space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#edf0e9]">
+                        <div class="flex items-center gap-2">
+                            <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0d4a36] text-xs font-bold text-white">
+                                {{ $jwb->nomor_urut }}
+                            </span>
+                            <span class="rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                                Uraian • Koreksi Manual (Maks. {{ $maxBobot }})
+                            </span>
+                            @if ($sudahDinilai)
+                                <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
+                                    ✓ Dinilai: {{ $nilaiManual }}
+                                </span>
+                            @else
+                                <span class="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-bold text-gray-600">
+                                    Menunggu Penilaian
+                                </span>
+                            @endif
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <label for="nilai_uraian_{{ $jwb->id }}" class="text-xs font-bold text-[#244535]">
+                                Input Nilai (0 - {{ $maxBobot }}):
+                            </label>
+                            <input id="nilai_uraian_{{ $jwb->id }}"
+                                   type="number"
+                                   step="any"
+                                   min="0"
+                                   max="{{ $maxBobot }}"
+                                   name="nilai[{{ $jwb->id }}]"
+                                   value="{{ old('nilai.' . $jwb->id, $nilaiManual) }}"
+                                   placeholder="0"
+                                   class="w-24 rounded-lg border border-[#c8d4bf] bg-[#fafcf8] px-2.5 py-1.5 text-xs font-bold text-[#0d4a36] focus:border-[#0d4a36] focus:outline-none">
+                        </div>
+                    </div>
+
+                    <p class="text-sm text-[#193128] whitespace-pre-line leading-relaxed">{{ $pertanyaanText }}</p>
+
+                    <div class="rounded-xl border border-[#dce6d3] bg-[#f8faf5] p-3.5">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-[#617064] mb-1">Jawaban Santri</p>
+                        @if (filled(trim((string) $jwb->jawaban_teks)))
+                            <p class="text-sm text-[#193128] whitespace-pre-line leading-relaxed">{{ $jwb->jawaban_teks }}</p>
                         @else
-                            <span class="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">✕ Salah</span>
+                            <p class="text-xs italic text-[#617064]">Tidak ada jawaban teks yang diketik.</p>
                         @endif
-                    </div>
-
-                    <div class="text-xs">
-                        <span class="text-[#617064]">Jawaban Santri:</span>
-                        <strong class="font-mono {{ $isKosong ? 'text-gray-500' : ($isBenar ? 'text-emerald-700' : 'text-rose-700') }}">
-                            {{ $dipilih ?: '—' }}
-                        </strong>
-                        <span class="mx-1.5 text-gray-300">|</span>
-                        <span class="text-[#617064]">Kunci:</span>
-                        <strong class="font-mono text-[#0d4a36]">{{ $kunci }}</strong>
                     </div>
                 </div>
 
-                <p class="text-sm text-[#193128] whitespace-pre-line leading-relaxed mb-3">{{ $pertanyaanText }}</p>
-
-                @if ($soal?->gambar)
-                    <div class="mb-3">
-                        <img src="{{ asset('storage/' . $soal->gambar) }}" alt="Gambar Soal" class="max-h-44 rounded-lg border border-[#dce6d3]">
+            {{-- 2. SOAL ANGKET --}}
+            @elseif ($jenis === 'angket')
+                @php
+                    $skala = in_array((int) ($snap['skala'] ?? $snap['bobot_nilai'] ?? 5), [4, 5], true)
+                        ? (int) ($snap['skala'] ?? $snap['bobot_nilai'] ?? 5)
+                        : 5;
+                    $sifat = ($snap['sifat'] ?? 'positif') === 'negatif' ? 'negatif' : 'positif';
+                    $valAngket = ($dipilih !== null && trim((string) $dipilih) !== '') ? (int) trim((string) $dipilih) : null;
+                    $skorAngket = $valAngket !== null
+                        ? ($sifat === 'negatif' ? (($skala + 1) - $valAngket) : $valAngket)
+                        : 0;
+                @endphp
+                <div class="rounded-2xl border border-[#dce6d3] bg-white p-5 shadow-sm space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#edf0e9]">
+                        <div class="flex items-center gap-2">
+                            <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0d4a36] text-xs font-bold text-white">
+                                {{ $jwb->nomor_urut }}
+                            </span>
+                            <span class="rounded-full bg-purple-100 px-2.5 py-0.5 text-[11px] font-bold text-purple-800">
+                                Angket (Skala 1–{{ $skala }} • {{ ucfirst($sifat) }})
+                            </span>
+                        </div>
+                        <div class="text-xs">
+                            <span class="text-[#617064]">Pilihan:</span>
+                            <strong class="font-mono text-[#0d4a36]">{{ $valAngket ?? '—' }}</strong>
+                            <span class="mx-1.5 text-gray-300">|</span>
+                            <span class="text-[#617064]">Poin:</span>
+                            <strong class="font-mono text-[#0d4a36]">{{ $skorAngket }}</strong>
+                        </div>
                     </div>
-                @endif
+                    <p class="text-sm text-[#193128] whitespace-pre-line leading-relaxed">{{ $pertanyaanText }}</p>
+                </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-                    @foreach ($opsiList as $huruf)
-                        @php
-                            $lower = strtolower($huruf);
-                            $field = 'opsi_' . $lower;
-                            $fieldGambar = 'gambar_opsi_' . $lower;
-                            $teksOpsi = $soal?->$field ?? ($snap[$field] ?? null);
-                            $isKunciOpsi = strtoupper($kunci) === $huruf;
-                            $isPilihanSantri = strtoupper((string)$dipilih) === $huruf;
+            {{-- 3. SOAL PG KOMPLEKS --}}
+            @elseif ($jenis === 'pg_kompleks')
+                @php
+                    $rawJwb = $dipilih;
+                    $dipilihArr = is_array($rawJwb)
+                        ? $rawJwb
+                        : ((is_string($rawJwb) && str_starts_with(trim($rawJwb), '['))
+                            ? (json_decode($rawJwb, true) ?? [])
+                            : array_filter(array_map('trim', explode(',', (string) $rawJwb))));
+                    $dipilihNorm = collect($dipilihArr)->map(fn ($v) => strtoupper(trim((string) $v)))->filter()->unique()->values()->all();
 
-                            $boxClass = 'border-[#edf0e9] bg-[#fbfdf9] text-[#365143]';
-                            if ($isKunciOpsi) {
-                                $boxClass = 'border-emerald-500 bg-emerald-50 font-bold text-emerald-900';
-                            } elseif ($isPilihanSantri && !$isBenar) {
-                                $boxClass = 'border-rose-400 bg-rose-50 font-bold text-rose-900';
-                            }
-                        @endphp
-                        @if ($teksOpsi || $soal?->$fieldGambar)
-                            <div class="flex items-start justify-between gap-2 rounded-lg border p-2.5 {{ $boxClass }}">
-                                <div class="flex items-start gap-2 min-w-0">
-                                    <span class="font-extrabold shrink-0">{{ $huruf }}.</span>
-                                    <div class="space-y-1.5 min-w-0">
-                                        @if ($teksOpsi)
-                                            <p class="break-words">{{ $teksOpsi }}</p>
-                                        @endif
-                                        @if ($soal?->$fieldGambar)
-                                            <img src="{{ asset('storage/' . $soal->$fieldGambar) }}"
-                                                 alt="Gambar Opsi {{ $huruf }}"
-                                                 class="max-h-24 rounded border border-[#dce6d3] bg-white object-contain">
-                                        @endif
+                    $kunciRaw = $snap['kunci_jawaban'] ?? [];
+                    $kunciArr = is_array($kunciRaw)
+                        ? $kunciRaw
+                        : ((is_string($kunciRaw) && str_starts_with(trim($kunciRaw), '['))
+                            ? (json_decode($kunciRaw, true) ?? [])
+                            : array_filter(array_map('trim', explode(',', (string) $kunciRaw))));
+                    $kunciNorm = collect($kunciArr)->map(fn ($v) => strtoupper(trim((string) $v)))->filter()->unique()->values()->all();
+
+                    $cocok = count(array_intersect($dipilihNorm, $kunciNorm));
+                    $isKosong = empty($dipilihNorm);
+                @endphp
+                <div class="rounded-2xl border {{ $isKosong ? 'border-gray-300' : ($cocok > 0 ? 'border-emerald-300' : 'border-rose-300') }} bg-white p-5 shadow-sm space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#edf0e9]">
+                        <div class="flex items-center gap-2">
+                            <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0d4a36] text-xs font-bold text-white">
+                                {{ $jwb->nomor_urut }}
+                            </span>
+                            <span class="rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
+                                PG Kompleks • Poin: {{ $cocok }}
+                            </span>
+                        </div>
+                        <div class="text-xs">
+                            <span class="text-[#617064]">Dipilih:</span>
+                            <strong class="font-mono text-[#0d4a36]">{{ !empty($dipilihNorm) ? implode(', ', $dipilihNorm) : '—' }}</strong>
+                            <span class="mx-1.5 text-gray-300">|</span>
+                            <span class="text-[#617064]">Kunci:</span>
+                            <strong class="font-mono text-[#0d4a36]">{{ !empty($kunciNorm) ? implode(', ', $kunciNorm) : '—' }}</strong>
+                        </div>
+                    </div>
+                    <p class="text-sm text-[#193128] whitespace-pre-line leading-relaxed">{{ $pertanyaanText }}</p>
+                </div>
+
+            {{-- 4. SOAL BENAR / SALAH --}}
+            @elseif ($jenis === 'benar_salah')
+                @php
+                    if (is_array($dipilih)) {
+                        $firstVal = reset($dipilih);
+                    } elseif (is_string($dipilih) && trim($dipilih) !== '' && (str_starts_with(trim($dipilih), '[') || str_starts_with(trim($dipilih), '{'))) {
+                        $dec = json_decode($dipilih, true);
+                        $firstVal = is_array($dec) ? reset($dec) : $dipilih;
+                    } else {
+                        $firstVal = $dipilih;
+                    }
+                    $normBs = function ($v) {
+                        if ($v === null || is_array($v) || is_object($v)) return null;
+                        $s = strtoupper(trim((string) $v));
+                        if (in_array($s, ['B', 'BENAR', 'TRUE', '1'], true)) return 'BENAR';
+                        if (in_array($s, ['S', 'SALAH', 'FALSE', '0'], true)) return 'SALAH';
+                        return $s !== '' ? $s : null;
+                    };
+                    $dipBs = $normBs($firstVal);
+                    $kunBs = $normBs($snap['kunci_jawaban'] ?? ($soal?->kunci_jawaban ?? null));
+                    $isKosong = $dipBs === null;
+                    $isBenar = !$isKosong && $kunBs !== null && $dipBs === $kunBs;
+                @endphp
+                <div class="rounded-2xl border {{ $isKosong ? 'border-gray-300' : ($isBenar ? 'border-emerald-300' : 'border-rose-300') }} bg-white p-5 shadow-sm space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#edf0e9]">
+                        <div class="flex items-center gap-2">
+                            <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0d4a36] text-xs font-bold text-white">
+                                {{ $jwb->nomor_urut }}
+                            </span>
+                            @if ($isKosong)
+                                <span class="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-bold text-gray-600">Tidak Dijawab</span>
+                            @elseif ($isBenar)
+                                <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">✓ Benar</span>
+                            @else
+                                <span class="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">✕ Salah</span>
+                            @endif
+                        </div>
+                        <div class="text-xs">
+                            <span class="text-[#617064]">Jawaban Santri:</span>
+                            <strong class="font-mono {{ $isKosong ? 'text-gray-500' : ($isBenar ? 'text-emerald-700' : 'text-rose-700') }}">{{ $dipBs ?? '—' }}</strong>
+                            <span class="mx-1.5 text-gray-300">|</span>
+                            <span class="text-[#617064]">Kunci:</span>
+                            <strong class="font-mono text-[#0d4a36]">{{ $kunBs ?? '—' }}</strong>
+                        </div>
+                    </div>
+                    <p class="text-sm text-[#193128] whitespace-pre-line leading-relaxed">{{ $pertanyaanText }}</p>
+                </div>
+
+            {{-- 5. PILIHAN GANDA STANDAR --}}
+            @else
+                @php
+                    $kunci = $soal?->kunci_jawaban ?? ($snap['kunci_jawaban'] ?? '-');
+                    $isKosong = empty($dipilih);
+                    $isBenar = !$isKosong && strtoupper((string) $dipilih) === strtoupper((string) $kunci);
+                @endphp
+                <div class="rounded-2xl border {{ $isKosong ? 'border-gray-300 bg-white' : ($isBenar ? 'border-emerald-300 bg-white' : 'border-rose-300 bg-white') }} p-5 shadow-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-[#edf0e9]">
+                        <div class="flex items-center gap-2">
+                            <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0d4a36] text-xs font-bold text-white">
+                                {{ $jwb->nomor_urut }}
+                            </span>
+                            @if ($isKosong)
+                                <span class="rounded-full bg-gray-100 px-2.5 py-0.5 text-[11px] font-bold text-gray-600">Tidak Dijawab</span>
+                            @elseif ($isBenar)
+                                <span class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">✓ Benar</span>
+                            @else
+                                <span class="rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-800">✕ Salah</span>
+                            @endif
+                        </div>
+
+                        <div class="text-xs">
+                            <span class="text-[#617064]">Jawaban Santri:</span>
+                            <strong class="font-mono {{ $isKosong ? 'text-gray-500' : ($isBenar ? 'text-emerald-700' : 'text-rose-700') }}">
+                                {{ $dipilih ?: '—' }}
+                            </strong>
+                            <span class="mx-1.5 text-gray-300">|</span>
+                            <span class="text-[#617064]">Kunci:</span>
+                            <strong class="font-mono text-[#0d4a36]">{{ $kunci }}</strong>
+                        </div>
+                    </div>
+
+                    <p class="text-sm text-[#193128] whitespace-pre-line leading-relaxed mb-3">{{ $pertanyaanText }}</p>
+
+                    @if ($soal?->gambar)
+                        <div class="mb-3">
+                            <img src="{{ asset('storage/' . $soal->gambar) }}" alt="Gambar Soal" class="max-h-44 rounded-lg border border-[#dce6d3]">
+                        </div>
+                    @endif
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        @foreach ($opsiList as $huruf)
+                            @php
+                                $lower = strtolower($huruf);
+                                $field = 'opsi_' . $lower;
+                                $fieldGambar = 'gambar_opsi_' . $lower;
+                                $teksOpsi = $soal?->$field ?? ($snap[$field] ?? null);
+                                $isKunciOpsi = strtoupper((string) $kunci) === $huruf;
+                                $isPilihanSantri = strtoupper((string) $dipilih) === $huruf;
+
+                                $boxClass = 'border-[#edf0e9] bg-[#fbfdf9] text-[#365143]';
+                                if ($isKunciOpsi) {
+                                    $boxClass = 'border-emerald-500 bg-emerald-50 font-bold text-emerald-900';
+                                } elseif ($isPilihanSantri && !$isBenar) {
+                                    $boxClass = 'border-rose-400 bg-rose-50 font-bold text-rose-900';
+                                }
+                            @endphp
+                            @if ($teksOpsi || $soal?->$fieldGambar)
+                                <div class="flex items-start justify-between gap-2 rounded-lg border p-2.5 {{ $boxClass }}">
+                                    <div class="flex items-start gap-2 min-w-0">
+                                        <span class="font-extrabold shrink-0">{{ $huruf }}.</span>
+                                        <div class="space-y-1.5 min-w-0">
+                                            @if ($teksOpsi)
+                                                <p class="break-words">{{ $teksOpsi }}</p>
+                                            @endif
+                                            @if ($soal?->$fieldGambar)
+                                                <img src="{{ asset('storage/' . $soal->$fieldGambar) }}"
+                                                     alt="Gambar Opsi {{ $huruf }}"
+                                                     class="max-h-24 rounded border border-[#dce6d3] bg-white object-contain">
+                                            @endif
+                                        </div>
                                     </div>
+                                    @if ($isKunciOpsi)
+                                        <span class="shrink-0 text-[10px] uppercase tracking-wider text-emerald-700">Kunci</span>
+                                    @elseif ($isPilihanSantri)
+                                        <span class="shrink-0 text-[10px] uppercase tracking-wider text-rose-700">Dipilih</span>
+                                    @endif
                                 </div>
-                                @if ($isKunciOpsi)
-                                    <span class="shrink-0 text-[10px] uppercase tracking-wider text-emerald-700">Kunci</span>
-                                @elseif ($isPilihanSantri)
-                                    <span class="shrink-0 text-[10px] uppercase tracking-wider text-rose-700">Dipilih</span>
-                                @endif
-                            </div>
-                        @endif
-                    @endforeach
+                            @endif
+                        @endforeach
+                    </div>
                 </div>
-            </div>
+            @endif
         @endforeach
-    </div>
+
+        @if ($adaUraian)
+            <div class="flex justify-end pt-2">
+                <button type="submit"
+                        class="inline-flex items-center gap-1.5 rounded-xl bg-[#0d4a36] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#176346] shadow-sm transition">
+                    <i data-lucide="save" class="h-4 w-4 text-[#e9d28b]"></i>
+                    Simpan Nilai Uraian
+                </button>
+            </div>
+        </form>
+        @else
+        </div>
+        @endif
 
     {{-- MODAL KONFIRMASI HAPUS HASIL & RESET UJIAN (KHUSUS SUPER ADMIN) --}}
     @if (auth()->user()->role === 'super_admin')

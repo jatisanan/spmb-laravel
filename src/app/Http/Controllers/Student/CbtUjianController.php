@@ -19,12 +19,12 @@ class CbtUjianController extends Controller
     {
         return auth()->user()->pendaftaran()
             ->with([
-                'jenjang', 
-                'gelombang.gelombangPakets.paket', 
-                'ujianPakets.soals', 
-                'ujianPakets.soalsPgKompleks', 
-                'ujianPakets.soalsBenarSalah', 
-                'ujianPakets.soalsAngket', 
+                'jenjang',
+                'gelombang.gelombangPakets.paket',
+                'ujianPakets.soals',
+                'ujianPakets.soalsPgKompleks',
+                'ujianPakets.soalsBenarSalah',
+                'ujianPakets.soalsAngket',
                 'ujianPakets.soalUraians',
                 'ujianSesis'
             ])
@@ -67,7 +67,7 @@ class CbtUjianController extends Controller
                     $status = 'selesai';
                 } elseif ($sesi->status === 'sedang_ujian') {
                     $status = 'sedang_ujian';
-                    $tahapSebelumnyaSelesai = false; 
+                    $tahapSebelumnyaSelesai = false;
                 }
             } elseif ($tahapSebelumnyaSelesai) {
                 $status = 'tersedia';
@@ -122,23 +122,18 @@ class CbtUjianController extends Controller
 
         $semuaSoal = collect();
 
-        // 1. Pilihan Ganda Standar
         foreach ($paket->soals as $soal) {
             $semuaSoal->push(['jenis' => 'pilihan_ganda', 'model' => $soal, 'urutan' => $soal->urutan ?? 0]);
         }
-        // 2. PG Kompleks
         foreach ($paket->soalsPgKompleks as $soal) {
             $semuaSoal->push(['jenis' => 'pg_kompleks', 'model' => $soal, 'urutan' => $soal->urutan ?? 0]);
         }
-        // 3. Benar Salah
         foreach ($paket->soalsBenarSalah as $soal) {
             $semuaSoal->push(['jenis' => 'benar_salah', 'model' => $soal, 'urutan' => $soal->urutan ?? 0]);
         }
-        // 4. Angket / Kuesioner
         foreach ($paket->soalsAngket as $soal) {
             $semuaSoal->push(['jenis' => 'angket', 'model' => $soal, 'urutan' => $soal->urutan ?? 0]);
         }
-        // 5. Uraian
         foreach ($paket->soalUraians as $soal) {
             $semuaSoal->push(['jenis' => 'uraian', 'model' => $soal, 'urutan' => $soal->urutan ?? 999]);
         }
@@ -161,50 +156,14 @@ class CbtUjianController extends Controller
             ]);
 
             foreach ($soalsFinal as $index => $item) {
-                $jenis = $item['jenis'];
-                $model = $item['model'];
-
+                $snapshot = $this->buildSnapshot($item['jenis'], $item['model'], $paket, $opsiDasar);
                 $urutanOpsi = null;
-                $snapshot = [];
 
-                if ($jenis === 'pilihan_ganda') {
+                if ($item['jenis'] === 'pilihan_ganda') {
                     $urutanOpsi = $opsiDasar;
                     if ($paket->acak_opsi) {
                         shuffle($urutanOpsi);
                     }
-                    $snapshot = [
-                        'jenis'         => 'pilihan_ganda',
-                        'pertanyaan'    => $model->pertanyaan,
-                        'opsi_a'        => $model->opsi_a,
-                        'opsi_b'        => $model->opsi_b,
-                        'opsi_c'        => $model->opsi_c,
-                        'opsi_d'        => $model->opsi_d,
-                        'opsi_e'        => $model->opsi_e ?? null,
-                        'kunci_jawaban' => $model->kunci_jawaban,
-                        'bobot_nilai'   => $model->bobot_nilai ?? 1,
-                    ];
-                } elseif ($jenis === 'angket') {
-                    $snapshot = [
-                        'jenis'       => 'angket',
-                        'pertanyaan'  => $model->pernyataan ?? $model->pertanyaan ?? '',
-                        'skala'       => 5,
-                        'bobot_nilai' => $model->bobot_nilai ?? 1,
-                    ];
-                } elseif ($jenis === 'benar_salah') {
-                    $snapshot = [
-                        'jenis'           => 'benar_salah',
-                        'pertanyaan'      => $model->pertanyaan,
-                        'pernyataan_list' => $model->pernyataan_list ?? [['teks' => $model->pertanyaan]],
-                        'bobot_nilai'     => $model->bobot_nilai ?? 1,
-                    ];
-                } else {
-                    // PG Kompleks & Uraian
-                    $snapshot = [
-                        'jenis'       => $jenis,
-                        'pertanyaan'  => $model->pertanyaan,
-                        'bobot_nilai' => $model->bobot_nilai ?? 1,
-                        'opsi'        => $model->opsi ?? null,
-                    ];
                 }
 
                 UjianJawaban::create([
@@ -230,7 +189,7 @@ class CbtUjianController extends Controller
     public function ruang(UjianSesi $sesi): View|RedirectResponse
     {
         $pendaftaran = auth()->user()->pendaftaran;
-        
+
         if (! $pendaftaran || $sesi->pendaftaran_id !== $pendaftaran->id) {
             return redirect()->route('student.cbt.lobby')->with('error', 'Akses ruang ujian tidak sah.');
         }
@@ -247,7 +206,7 @@ class CbtUjianController extends Controller
 
         $this->generateJawabanJikaBelumAda($sesi, $paket);
 
-        $jawabans = $sesi->jawabans()->get();
+        $jawabans = $sesi->jawabans()->orderBy('nomor_urut')->get();
 
         $waktuBerakhir = $sesi->waktu_selesai_seharusnya ?? $sesi->created_at->addMinutes($paket->durasi_menit);
         $sisaDetik = max(0, now()->diffInSeconds($waktuBerakhir, false));
@@ -258,6 +217,97 @@ class CbtUjianController extends Controller
         }
 
         return view('student.cbt.ruang', compact('pendaftaran', 'sesi', 'paket', 'jawabans', 'sisaDetik'));
+    }
+
+    private function buildSnapshot(string $jenis, $model, UjianPaket $paket, array $opsiDasar): array
+    {
+        if ($jenis === 'pilihan_ganda') {
+            return [
+                'jenis'         => 'pilihan_ganda',
+                'pertanyaan'    => $model->pertanyaan,
+                'opsi_a'        => $model->opsi_a,
+                'opsi_b'        => $model->opsi_b,
+                'opsi_c'        => $model->opsi_c,
+                'opsi_d'        => $model->opsi_d,
+                'opsi_e'        => $model->opsi_e ?? null,
+                'kunci_jawaban' => $model->kunci_jawaban,
+                'bobot_nilai'   => $model->bobot_nilai ?? 1,
+            ];
+        }
+
+        if ($jenis === 'pg_kompleks') {
+            $rawOpsi = $model->opsi_json ?? $model->opsi ?? [];
+            while (is_string($rawOpsi)) {
+                $rawOpsi = json_decode($rawOpsi, true);
+            }
+            $decodedOpsi = is_array($rawOpsi) ? $rawOpsi : [];
+
+            $kunciRaw = $model->kunci_jawaban ?? [];
+            while (is_string($kunciRaw) && str_starts_with(trim($kunciRaw), '[')) {
+                $kunciRaw = json_decode($kunciRaw, true);
+            }
+            $kunciArr = is_array($kunciRaw)
+                ? $kunciRaw
+                : array_filter(array_map('trim', explode(',', (string) $kunciRaw)));
+
+            return [
+                'jenis'         => 'pg_kompleks',
+                'pertanyaan'    => $model->pertanyaan,
+                'opsi'          => $decodedOpsi,
+                'kunci_jawaban' => array_values($kunciArr),
+                'bobot_nilai'   => $model->bobot_nilai ?? 1,
+            ];
+        }
+
+        if ($jenis === 'benar_salah') {
+            $teksPernyataan = $model->pernyataan ?? $model->pertanyaan ?? '';
+            $rawList = $model->pernyataan_list ?? [['teks' => $teksPernyataan]];
+            $normalizedList = collect(is_array($rawList) ? $rawList : [$rawList])
+                ->map(function ($itemPernyataan) use ($teksPernyataan) {
+                    if (is_array($itemPernyataan)) {
+                        return ['teks' => (string) ($itemPernyataan['teks'] ?? $itemPernyataan['pernyataan'] ?? $teksPernyataan)];
+                    }
+                    if (is_object($itemPernyataan)) {
+                        return ['teks' => (string) ($itemPernyataan->teks ?? $itemPernyataan->pernyataan ?? $teksPernyataan)];
+                    }
+                    return ['teks' => (string) ($itemPernyataan ?: $teksPernyataan)];
+                })
+                ->values()
+                ->all();
+
+            $kunciNorm = $this->normalizeBenarSalahValue($model->kunci_jawaban ?? null);
+
+            return [
+                'jenis'           => 'benar_salah',
+                'soal_id'         => $model->id ?? null,
+                'pernyataan'      => $teksPernyataan,
+                'pertanyaan'      => $teksPernyataan,
+                'pernyataan_list' => $normalizedList,
+                'kunci_jawaban'   => $kunciNorm,
+                'bobot_nilai'     => $model->bobot_nilai ?? 1,
+            ];
+        }   
+
+        if ($jenis === 'angket') {
+            $skala = in_array((int) ($model->bobot_nilai ?? 5), [4, 5], true)
+                ? (int) $model->bobot_nilai
+                : 5;
+
+            return [
+                'jenis'       => 'angket',
+                'pertanyaan'  => $model->pernyataan ?? $model->pertanyaan ?? '',
+                'skala'       => $skala,
+                'sifat'       => ($model->sifat ?? 'positif') === 'negatif' ? 'negatif' : 'positif',
+                'bobot_nilai' => $skala,
+            ];
+        }
+
+        // Uraian
+        return [
+            'jenis'       => 'uraian',
+            'pertanyaan'  => $model->pertanyaan,
+            'bobot_nilai' => $model->bobot ?? $model->bobot_nilai ?? 1,
+        ];
     }
 
     private function generateJawabanJikaBelumAda(UjianSesi $sesi, UjianPaket $paket)
@@ -293,48 +343,15 @@ class CbtUjianController extends Controller
         $opsiDasar = $isSma ? ['A', 'B', 'C', 'D', 'E'] : ['A', 'B', 'C', 'D'];
 
         foreach ($semuaSoal as $item) {
-            $model = $item['model'];
             $jenis = $item['jenis'];
-
+            $snapshot = $this->buildSnapshot($jenis, $item['model'], $paket, $opsiDasar);
             $urutanOpsi = null;
-            $snapshot = [];
 
             if ($jenis === 'pilihan_ganda') {
                 $urutanOpsi = $opsiDasar;
                 if ($paket->acak_opsi) {
                     shuffle($urutanOpsi);
                 }
-                $snapshot = [
-                    'jenis'         => 'pilihan_ganda',
-                    'pertanyaan'    => $model->pertanyaan,
-                    'opsi_a'        => $model->opsi_a,
-                    'opsi_b'        => $model->opsi_b,
-                    'opsi_c'        => $model->opsi_c,
-                    'opsi_d'        => $model->opsi_d,
-                    'opsi_e'        => $model->opsi_e ?? null,
-                    'kunci_jawaban' => $model->kunci_jawaban,
-                    'bobot_nilai'   => $model->bobot_nilai ?? 1,
-                ];
-            } elseif ($jenis === 'angket') {
-                $snapshot = [
-                    'jenis'       => 'angket',
-                    'pertanyaan'  => $model->pernyataan ?? $model->pertanyaan ?? '',
-                    'skala'       => 5,
-                    'bobot_nilai' => $model->bobot_nilai ?? 1,
-                ];
-            } elseif ($jenis === 'benar_salah') {
-                $snapshot = [
-                    'jenis'           => 'benar_salah',
-                    'pertanyaan'      => $model->pertanyaan,
-                    'pernyataan_list' => $model->pernyataan_list ?? [['teks' => $model->pertanyaan]],
-                    'bobot_nilai'     => $model->bobot_nilai ?? 1,
-                ];
-            } else {
-                $snapshot = [
-                    'jenis'       => $jenis,
-                    'pertanyaan'  => $model->pertanyaan,
-                    'bobot_nilai' => $model->bobot_nilai ?? 1,
-                ];
             }
 
             UjianJawaban::create([
@@ -369,7 +386,11 @@ class CbtUjianController extends Controller
             return response()->json(['success' => false, 'expired' => true, 'message' => 'Sesi ujian sudah berakhir.'], 422);
         }
 
-        if (now()->greaterThan($sesi->waktu_selesai_seharusnya->copy()->addSeconds(5))) {
+        $batasWaktu = $sesi->waktu_selesai_seharusnya
+            ? $sesi->waktu_selesai_seharusnya->copy()->addSeconds(5)
+            : $sesi->created_at->addMinutes($sesi->paket?->durasi_menit ?? 60)->addSeconds(5);
+
+        if (now()->greaterThan($batasWaktu)) {
             $this->prosesSelesaiUjian($sesi, $pendaftaran);
             return response()->json(['success' => false, 'expired' => true, 'message' => 'Waktu ujian habis.'], 422);
         }
@@ -377,7 +398,7 @@ class CbtUjianController extends Controller
         $validated = $request->validate([
             'jawaban_id'      => ['required', 'integer'],
             'jawaban_dipilih' => ['nullable', 'string'],
-            'jawaban_teks'    => ['nullable', 'string'],
+            'jawaban_teks'    => ['nullable', 'string', 'max:20000'],
             'ragu_ragu'       => ['nullable', 'boolean'],
         ]);
 
@@ -386,21 +407,25 @@ class CbtUjianController extends Controller
             ->firstOrFail();
 
         $updateData = [];
-        if ($request->has('jawaban_dipilih')) {
-            $updateData['jawaban_dipilih'] = $validated['jawaban_dipilih'];
+        if ($request->exists('jawaban_dipilih')) {
+            $updateData['jawaban_dipilih'] = $validated['jawaban_dipilih'] ?? null;
         }
-        if ($request->has('jawaban_teks')) {
-            $updateData['jawaban_teks'] = $validated['jawaban_teks'];
+        if ($request->exists('jawaban_teks')) {
+            $updateData['jawaban_teks'] = $validated['jawaban_teks'] ?? '';
         }
-        if ($request->has('ragu_ragu')) {
+        if ($request->exists('ragu_ragu')) {
             $updateData['ragu_ragu'] = (bool) $validated['ragu_ragu'];
         }
 
-        $jawaban->update($updateData);
+        if (! empty($updateData)) {
+            $jawaban->update($updateData);
+        }
 
         return response()->json([
-            'success'  => true,
-            'saved_at' => now()->format('H:i:s'),
+            'success'      => true,
+            'jawaban_id'   => $jawaban->id,
+            'jawaban_teks' => $jawaban->jawaban_teks,
+            'saved_at'     => now()->format('H:i:s'),
         ]);
     }
 
@@ -414,7 +439,6 @@ class CbtUjianController extends Controller
             return redirect()->route('student.dashboard');
         }
 
-        // Ambil sesi_id dari request JSON atau fallback ke sesi aktif pendaftaran
         $sesiId = $request->input('sesi_id');
         $sesi = UjianSesi::with('jawabans.soal')
             ->where('id', $sesiId)
@@ -437,8 +461,26 @@ class CbtUjianController extends Controller
             ->with('success', 'Paket ujian berhasil diselesaikan.');
     }
 
+    private function normalizeBenarSalahValue($val): ?string
+    {
+        if ($val === null || is_array($val) || is_object($val)) {
+            return null;
+        }
+        $str = strtoupper(trim((string) $val));
+        if ($str === '') {
+            return null;
+        }
+        if (in_array($str, ['B', 'BENAR', 'TRUE', '1'], true)) {
+            return 'BENAR';
+        }
+        if (in_array($str, ['S', 'SALAH', 'FALSE', '0'], true)) {
+            return 'SALAH';
+        }
+        return $str;
+    }
+
     /**
-     * Mesin Koreksi Otomatis.
+     * Mesin Koreksi Otomatis sesuai jenis soal.
      */
     private function prosesSelesaiUjian(UjianSesi $sesi, $pendaftaran): void
     {
@@ -452,22 +494,152 @@ class CbtUjianController extends Controller
             $bobotBenar = 0;
 
             foreach ($sesi->jawabans as $jwb) {
-                $snapshot = $jwb->snapshot_soal;
+                $snapshot = $jwb->snapshot_soal ?? [];
                 $jenis = $snapshot['jenis'] ?? 'pilihan_ganda';
-                $bobotSoal = $snapshot['bobot_nilai'] ?? 1;
-                $bobot = max(1, (int) $bobotSoal);
-                $totalBobot += $bobot;
 
+                // 1. URAIAN (dinilai manual)
                 if ($jenis === 'uraian') {
-                    $kosong++;
+                    $bobotUraian = max(1, (int) ($snapshot['bobot_nilai'] ?? 1));
+                    $totalBobot += $bobotUraian;
+                    if (blank(trim((string) $jwb->jawaban_teks))) {
+                        $kosong++;
+                    }
                     continue;
                 }
 
-                $kunci = $snapshot['kunci_jawaban'] ?? null;
+                // 2. ANGKET / SKALA LIKERT
+                if ($jenis === 'angket') {
+                    $skala = in_array((int) ($snapshot['skala'] ?? $snapshot['bobot_nilai'] ?? 5), [4, 5], true)
+                        ? (int) ($snapshot['skala'] ?? $snapshot['bobot_nilai'] ?? 5)
+                        : 5;
+                    $sifat = ($snapshot['sifat'] ?? 'positif') === 'negatif' ? 'negatif' : 'positif';
 
+                    $totalBobot += $skala;
+
+                    $rawAngket = $jwb->jawaban_dipilih;
+                    if ($rawAngket === null || trim((string) $rawAngket) === '') {
+                        $kosong++;
+                        continue;
+                    }
+
+                    $nilaiDipilih = (int) trim((string) $rawAngket);
+                    if ($nilaiDipilih < 1 || $nilaiDipilih > $skala) {
+                        $kosong++;
+                        continue;
+                    }
+
+                    $skorLikert = $sifat === 'negatif'
+                        ? ($skala + 1) - $nilaiDipilih
+                        : $nilaiDipilih;
+
+                    $bobotBenar += $skorLikert;
+                    $benar++;
+                    continue;
+                }
+
+                $bobot = max(1, (int) ($snapshot['bobot_nilai'] ?? 1));
+                $totalBobot += $bobot;
+
+                // 3. PG KOMPLEKS (dinilai per pilihan kunci benar: +1 poin per pilihan benar yang dipilih)
+                if ($jenis === 'pg_kompleks') {
+                    $rawJwb = $jwb->jawaban_dipilih;
+                    if (is_array($rawJwb)) {
+                        $dipilihArr = $rawJwb;
+                    } elseif (is_string($rawJwb) && str_starts_with(trim($rawJwb), '[')) {
+                        $dipilihArr = json_decode($rawJwb, true) ?? [];
+                    } elseif (is_string($rawJwb) && trim($rawJwb) !== '') {
+                        $dipilihArr = array_map('trim', explode(',', $rawJwb));
+                    } else {
+                        $dipilihArr = [];
+                    }
+
+                    $dipilihNorm = collect($dipilihArr)
+                        ->map(fn ($v) => strtoupper(trim((string) $v)))
+                        ->filter()
+                        ->unique()
+                        ->values()
+                        ->all();
+
+                    if (empty($dipilihNorm)) {
+                        $kosong++;
+                        continue;
+                    }
+
+                    $kunciRaw = $snapshot['kunci_jawaban'] ?? [];
+                    if (is_array($kunciRaw)) {
+                        $kunciArr = $kunciRaw;
+                    } elseif (is_string($kunciRaw) && str_starts_with(trim($kunciRaw), '[')) {
+                        $kunciArr = json_decode($kunciRaw, true) ?? [];
+                    } else {
+                        $kunciArr = array_filter(array_map('trim', explode(',', (string) $kunciRaw)));
+                    }
+
+                    $kunciNorm = collect($kunciArr)
+                        ->map(fn ($v) => strtoupper(trim((string) $v)))
+                        ->filter()
+                        ->unique()
+                        ->values()
+                        ->all();
+
+                    $jumlahCocok = count(array_intersect($dipilihNorm, $kunciNorm));
+
+                    if ($jumlahCocok > 0) {
+                        $bobotBenar += $jumlahCocok;
+                        $benar += $jumlahCocok;
+                    } else {
+                        $salah++;
+                    }
+                    continue;
+                }
+
+                // 4. BENAR / SALAH
+                if ($jenis === 'benar_salah') {
+                    $rawBs = $jwb->jawaban_dipilih;
+                    $firstVal = null;
+
+                    if (is_array($rawBs)) {
+                        $firstVal = reset($rawBs);
+                    } elseif (is_string($rawBs) && trim($rawBs) !== '') {
+                        $trimmed = trim($rawBs);
+                        if (str_starts_with($trimmed, '[') || str_starts_with($trimmed, '{')) {
+                            $decodedBs = json_decode($trimmed, true);
+                            if (json_last_error() === JSON_ERROR_NONE && is_array($decodedBs)) {
+                                $firstVal = reset($decodedBs);
+                            } else {
+                                $firstVal = $trimmed;
+                            }
+                        } else {
+                            $firstVal = $trimmed;
+                        }
+                    }
+
+                    $dipilihBs = $this->normalizeBenarSalahValue($firstVal);
+
+                    $kunciRawBs = $snapshot['kunci_jawaban']
+                        ?? ($jwb->soal?->kunci_jawaban ?? null);
+                    if ($kunciRawBs === null && !empty($snapshot['soal_id'])) {
+                        $kunciRawBs = DB::table('ujian_soals_benar_salah')
+                            ->where('id', $snapshot['soal_id'])
+                            ->value('kunci_jawaban');
+                    }
+                    $kunciBs = $this->normalizeBenarSalahValue($kunciRawBs);
+
+                    if ($dipilihBs === null) {
+                        $kosong++;
+                    } elseif ($kunciBs !== null && $dipilihBs === $kunciBs) {
+                        $benar++;
+                        $bobotBenar += $bobot;
+                    } else {
+                        $salah++;
+                    }
+                    continue;
+                }
+
+                // 5. PILIHAN GANDA BIASA
+                $kunci = $snapshot['kunci_jawaban'] ?? null;
                 if (empty($jwb->jawaban_dipilih)) {
                     $kosong++;
-                } elseif (strtoupper($jwb->jawaban_dipilih) === strtoupper($kunci)) {
+                } elseif (strtoupper(trim((string) $jwb->jawaban_dipilih)) === strtoupper(trim((string) $kunci))) {
                     $benar++;
                     $bobotBenar += $bobot;
                 } else {
@@ -475,9 +647,7 @@ class CbtUjianController extends Controller
                 }
             }
 
-            $skorAkhir = $totalBobot > 0
-                ? round(($bobotBenar / $totalBobot) * 100, 2)
-                : 0;
+            $skorAkhir = round($bobotBenar, 2);
 
             $sesi->update([
                 'waktu_submit'  => now(),
@@ -488,16 +658,32 @@ class CbtUjianController extends Controller
                 'skor_akhir'    => $skorAkhir,
             ]);
 
-            $totalPaketGelombang = GelombangUjianPaket::where('gelombang_id', $pendaftaran->gelombang_id)->count();
-            $totalSesiSelesai = UjianSesi::where('pendaftaran_id', $pendaftaran->id)
-                ->where('status', 'selesai')
-                ->count();
+            $paketIds = $pendaftaran->ujianPakets()->pluck('ujian_pakets.id');
+            if ($paketIds->isEmpty() && $pendaftaran->gelombang_id) {
+                $paketIds = GelombangUjianPaket::where('gelombang_id', $pendaftaran->gelombang_id)
+                    ->pluck('ujian_paket_id')
+                    ->filter();
+            }
 
-            if ($totalPaketGelombang > 0 && $totalSesiSelesai >= $totalPaketGelombang) {
-                $avgSkor = UjianSesi::where('pendaftaran_id', $pendaftaran->id)->avg('skor_akhir');
-                $nilaiFormatted = fmod($avgSkor, 1) == 0
+            $paketIds = $paketIds->unique()->values();
+            $totalPaket = $paketIds->count();
+
+            $totalSesiSelesai = $totalPaket > 0
+                ? UjianSesi::where('pendaftaran_id', $pendaftaran->id)
+                    ->whereIn('ujian_paket_id', $paketIds)
+                    ->where('status', 'selesai')
+                    ->count()
+                : 0;
+
+            if ($totalPaket > 0 && $totalSesiSelesai >= $totalPaket) {
+                $avgSkor = UjianSesi::where('pendaftaran_id', $pendaftaran->id)
+                    ->whereIn('ujian_paket_id', $paketIds)
+                    ->where('status', 'selesai')
+                    ->avg('skor_akhir');
+
+                $nilaiFormatted = fmod((float) $avgSkor, 1) == 0.0
                     ? (string) (int) $avgSkor
-                    : number_format($avgSkor, 2, '.', '');
+                    : number_format((float) $avgSkor, 2, '.', '');
 
                 $pendaftaran->update([
                     'status_ujian' => 'Sudah Ujian',

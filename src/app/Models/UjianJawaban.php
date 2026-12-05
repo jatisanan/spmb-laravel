@@ -13,17 +13,19 @@ class UjianJawaban extends Model
         'ujian_sesi_id',
         'ujian_soal_id',
         'nomor_urut',
+        'urutan_opsi',
         'jawaban_dipilih',
+        'jawaban_teks',
         'ragu_ragu',
         'is_benar',
-        'snapshot_soal', // <-- 1. DITAMBAHKAN KE FILLABLE
+        'snapshot_soal',
     ];
 
     protected function casts(): array
     {
         return [
-            'urutan_opsi'   => 'array',     // (Tambahkan jika ada kolom urutan_opsi di migrasi Anda)
-            'snapshot_soal' => 'array',     // <-- 2. DITAMBAHKAN CAST ARRAY
+            'urutan_opsi'   => 'array',
+            'snapshot_soal' => 'array',
             'ragu_ragu'     => 'boolean',
             'is_benar'      => 'boolean',
         ];

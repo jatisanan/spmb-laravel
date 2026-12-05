@@ -112,8 +112,9 @@ Route::middleware(['auth', 'admin'])
         Route::get('/cbt/hasil', [\App\Http\Controllers\Admin\UjianHasilController::class, 'index'])->name('cbt.hasil.index');
         Route::get('/cbt/hasil/export', [\App\Http\Controllers\Admin\UjianHasilController::class, 'export'])->name('cbt.hasil.export');
         Route::get('/cbt/hasil/{sesi}', [\App\Http\Controllers\Admin\UjianHasilController::class, 'show'])->name('cbt.hasil.show');
+        Route::post('/cbt/hasil/{sesi}/nilai-uraian', [\App\Http\Controllers\Admin\UjianHasilController::class, 'simpanNilaiUraian'])->name('cbt.hasil.simpan-nilai-uraian');
         Route::delete('/cbt/hasil/{sesi}/reset', [\App\Http\Controllers\Admin\UjianHasilController::class, 'reset'])->name('cbt.hasil.reset');
-        
+
         // ---------- Manajemen Soal (Pilihan Ganda Standar) ----------
         Route::get('/cbt/paket/{paket}/soal', [\App\Http\Controllers\Admin\UjianPaketController::class, 'showSoal'])->name('cbt.soal.index');
         Route::post('/cbt/paket/{paket}/soal', [\App\Http\Controllers\Admin\Cbt\SoalPilihanGandaController::class, 'store'])->name('cbt.soal.store');

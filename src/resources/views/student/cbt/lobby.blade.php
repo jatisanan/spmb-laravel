@@ -114,7 +114,7 @@
                                 <div>
                                     @if($status === 'selesai')
                                         <span class="inline-flex items-center gap-1 text-xs font-bold text-green-700 bg-green-100 px-3 py-1.5 rounded-lg">
-                                            <i data-lucide="check-circle-2" class="h-4 w-4"></i> Selesai (Skor: {{ $sesi->skor_akhir ?? 0 }})
+                                            <i data-lucide="check-circle-2" class="h-4 w-4"></i> Selesai
                                         </span>
                                     @elseif($status === 'sedang_ujian')
                                         <form method="POST" action="{{ route('student.cbt.mulai') }}">

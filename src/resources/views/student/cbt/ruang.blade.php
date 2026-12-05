@@ -27,12 +27,28 @@
     $isSma = str_contains(strtolower($pendaftaran->jenjang->nama ?? ''), 'sma');
     $defaultOpsi = $isSma ? ['A', 'B', 'C', 'D', 'E'] : ['A', 'B', 'C', 'D'];
 
-    $soalList = $jawabans->map(function ($jwb, $loopIdx) use ($defaultOpsi) {
+    $bsCollection = collect($paket->soalsBenarSalah ?? [])->values();
+    $bsById = $bsCollection->keyBy('id');
+    $bsCursor = 0;
+
+    $soalList = $jawabans->map(function ($jwb, $loopIdx) use ($defaultOpsi, $bsCollection, $bsById, &$bsCursor) {
         $snapshot = $jwb->snapshot_soal ?? [];
         $jenisSoal = $snapshot['jenis'] ?? 'pilihan_ganda';
         $soalModel = $jwb->soal;
 
-        $gambarSoalPath = $snapshot['gambar'] ?? ($soalModel->gambar ?? null);
+        $bsModel = null;
+        if ($jenisSoal === 'benar_salah') {
+            if (!empty($snapshot['soal_id']) && $bsById->has($snapshot['soal_id'])) {
+                $bsModel = $bsById->get($snapshot['soal_id']);
+            } elseif ($soalModel && isset($soalModel->pernyataan)) {
+                $bsModel = $soalModel;
+            } elseif ($bsCollection->has($bsCursor)) {
+                $bsModel = $bsCollection->get($bsCursor);
+            }
+            $bsCursor++;
+        }
+
+        $gambarSoalPath = $snapshot['gambar'] ?? ($bsModel->gambar ?? ($soalModel->gambar ?? null));
         $dataOpsiTampil = [];
 
         // 1. Pilihan Ganda Standar
@@ -53,16 +69,68 @@
                     ];
                 }
             }
-        } 
+        }
+
         // 2. Pilihan Ganda Kompleks / Opsi kustom dari snapshot
         elseif ($jenisSoal === 'pg_kompleks') {
-            $opsiKompleks = $snapshot['opsi'] ?? ($soalModel->opsi ?? ['A', 'B', 'C', 'D']);
-            foreach ($opsiKompleks as $opt) {
-                $dataOpsiTampil[] = [
-                    'label_tampil' => is_array($opt) ? ($opt['label'] ?? $opt['kode'] ?? 'A') : $opt,
-                    'kode_asli'    => is_array($opt) ? ($opt['kode'] ?? $opt['label'] ?? 'A') : $opt,
-                    'teks'         => is_array($opt) ? ($opt['teks'] ?? '') : $opt,
-                ];
+            $rawOpsiKompleks = $snapshot['opsi'] ?? ($soalModel->opsi_json ?? ($soalModel->opsi ?? []));
+            while (is_string($rawOpsiKompleks)) {
+                $rawOpsiKompleks = json_decode($rawOpsiKompleks, true);
+            }
+            $opsiKompleks = is_array($rawOpsiKompleks) ? $rawOpsiKompleks : [];
+
+            $normalizedOpsi = [];
+            foreach ($opsiKompleks as $k => $v) {
+                if (is_array($v) && isset($v['kode']) && !is_string($k)) {
+                    $kodeHuruf = strtoupper((string) $v['kode']);
+                    $normalizedOpsi[$kodeHuruf] = $v;
+                } elseif (is_string($k)) {
+                    $kodeHuruf = strtoupper(trim($k));
+                    $normalizedOpsi[$kodeHuruf] = $v;
+                }
+            }
+
+            foreach ($defaultOpsi as $huruf) {
+                if (!isset($normalizedOpsi[$huruf])) {
+                    continue;
+                }
+                $detail = $normalizedOpsi[$huruf];
+                $teksOpt = is_array($detail) ? ($detail['teks'] ?? '') : (string) $detail;
+                $gbrOpt  = is_array($detail) && !empty($detail['gambar'])
+                    ? asset('storage/' . $detail['gambar'])
+                    : null;
+
+                if (trim($teksOpt) !== '' || $gbrOpt !== null) {
+                    $dataOpsiTampil[] = [
+                        'label_tampil' => $huruf,
+                        'kode_asli'    => $huruf,
+                        'teks'         => $teksOpt,
+                        'gambar'       => $gbrOpt,
+                    ];
+                }
+            }
+        }
+
+        $teksUtama = $snapshot['pertanyaan']
+            ?? ($snapshot['pernyataan'] ?? ($bsModel->pernyataan ?? ($soalModel->pernyataan ?? ($soalModel->pertanyaan ?? ''))));
+
+        $pernyataanItems = [];
+        if ($jenisSoal === 'benar_salah') {
+            $rawPernyataan = $snapshot['pernyataan_list'] ?? [];
+            foreach ((is_array($rawPernyataan) ? $rawPernyataan : [$rawPernyataan]) as $itemP) {
+                if (is_array($itemP)) {
+                    $teksItem = (string) ($itemP['teks'] ?? $itemP['pernyataan'] ?? '');
+                } elseif (is_object($itemP)) {
+                    $teksItem = (string) ($itemP->teks ?? $itemP->pernyataan ?? '');
+                } else {
+                    $teksItem = (string) ($itemP ?? '');
+                }
+                if (trim($teksItem) !== '') {
+                    $pernyataanItems[] = ['teks' => $teksItem];
+                }
+            }
+            if (empty($pernyataanItems) && trim((string) $teksUtama) !== '') {
+                $pernyataanItems[] = ['teks' => (string) $teksUtama];
             }
         }
 
@@ -79,10 +147,10 @@
             'jawaban_id'      => $jwb->id,
             'nomor'           => $jwb->nomor_urut ?? ($loopIdx + 1),
             'jenis'           => $jenisSoal,
-            'pertanyaan'      => $snapshot['pertanyaan'] ?? ($soalModel->pertanyaan ?? ($snapshot['pernyataan'] ?? '')) ,
+            'pertanyaan'      => (string) $teksUtama,
             'gambar_soal'     => $gambarSoalPath ? asset('storage/' . $gambarSoalPath) : null,
             'opsi'            => $dataOpsiTampil,
-            'pernyataan'      => $snapshot['pernyataan_list'] ?? [['teks' => $snapshot['pertanyaan'] ?? '']],
+            'pernyataan'      => $pernyataanItems,
             'skala'           => $snapshot['skala'] ?? 5,
             'jawaban_dipilih' => $jawabanDipilih,
             'jawaban_teks'    => $jwb->jawaban_teks ?? '',
@@ -109,7 +177,7 @@
 
             <div class="flex items-center gap-3">
                 <div class="text-xs px-3 py-1.5 rounded-lg bg-white/10">
-                    <span x-text="statusSimpan === 'saved' ? '✓ Tersimpan' : (statusSimpan === 'saving' ? 'Menyimpan...' : 'Gagal simpan')"
+                    <span x-text="statusSimpan === 'saved' ? '✓ Tersimpan' : (statusSimpan === 'saving' ? 'Menyimpan...' : 'Gagal simpan (draf lokal aman)')"
                           :class="statusSimpan === 'saved' ? 'text-emerald-300' : 'text-amber-300'"></span>
                 </div>
 
@@ -124,7 +192,7 @@
 
     {{-- MAIN CONTENT --}}
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid gap-6 lg:grid-cols-12 items-start">
-        
+
         {{-- AREA SOAL (KIRI) --}}
         <div class="lg:col-span-8 rounded-2xl bg-white border border-[#dce6d3] shadow-sm overflow-hidden">
             <div class="px-5 py-4 bg-[#f4f8ee] border-b border-[#dce6d3] flex items-center justify-between">
@@ -141,7 +209,9 @@
                     </div>
                 </template>
 
-                <div class="text-base sm:text-lg text-[#193128] font-medium leading-relaxed whitespace-pre-line" x-text="soalAktif.pertanyaan"></div>
+                <template x-if="soalAktif.pertanyaan && soalAktif.jenis !== 'benar_salah'">
+                    <div class="text-base sm:text-lg text-[#193128] font-medium leading-relaxed whitespace-pre-line" x-text="soalAktif.pertanyaan"></div>
+                </template>
 
                 {{-- 1. PILIHAN GANDA STANDAR --}}
                 <template x-if="soalAktif.jenis === 'pilihan_ganda'">
@@ -170,7 +240,12 @@
                                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-bold bg-[#edf1ec] text-[#244535]"
                                       :class="Array.isArray(soalAktif.jawaban_dipilih) && soalAktif.jawaban_dipilih.includes(opsi.kode_asli) ? 'bg-[#0d4a36] text-[#e9d28b]' : ''"
                                       x-text="opsi.label_tampil"></span>
-                                <span class="text-base font-medium pt-1" x-text="opsi.teks"></span>
+                                <div class="space-y-2 pt-0.5 min-w-0">
+                                    <span class="block text-base font-medium" x-text="opsi.teks"></span>
+                                    <template x-if="opsi.gambar">
+                                        <img :src="opsi.gambar" class="max-h-32 rounded-lg border border-[#dce6d3] bg-white object-contain">
+                                    </template>
+                                </div>
                             </button>
                         </template>
                     </div>
@@ -179,16 +254,36 @@
                 {{-- 3. BENAR / SALAH --}}
                 <template x-if="soalAktif.jenis === 'benar_salah'">
                     <div class="space-y-4">
-                        <template x-for="(pernyataan, pIdx) in soalAktif.pernyataan" :key="pIdx">
-                            <div class="p-4 rounded-xl border border-[#dce6d3] bg-[#f8faf5] flex items-center justify-between gap-4">
-                                <span class="text-sm font-medium" x-text="pernyataan.teks || pernyataan"></span>
+                        <template x-if="soalAktif.pernyataan && soalAktif.pernyataan.length > 0">
+                            <div class="space-y-4">
+                                <template x-for="(pernyataan, pIdx) in soalAktif.pernyataan" :key="pIdx">
+                                    <div class="p-4 rounded-xl border border-[#dce6d3] bg-[#f8faf5] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                        <span class="text-sm sm:text-base font-medium text-[#193128] whitespace-pre-line"
+                                              x-text="(typeof pernyataan === 'object' && pernyataan !== null) ? (pernyataan.teks || soalAktif.pertanyaan || '') : String(pernyataan || soalAktif.pertanyaan || '')"></span>
+                                        <div class="flex gap-2 shrink-0">
+                                            <button type="button" @click="pilihBenarSalah(pIdx, 'BENAR')"
+                                                    class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition"
+                                                    :class="soalAktif.jawaban_dipilih && soalAktif.jawaban_dipilih[pIdx] === 'BENAR' ? 'bg-[#0d4a36] text-white border-[#0d4a36]' : 'bg-white border-[#d6dccf]'">BENAR</button>
+                                            <button type="button" @click="pilihBenarSalah(pIdx, 'SALAH')"
+                                                    class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition"
+                                                    :class="soalAktif.jawaban_dipilih && soalAktif.jawaban_dipilih[pIdx] === 'SALAH' ? 'bg-[#963d21] text-white border-[#963d21]' : 'bg-white border-[#d6dccf]'">SALAH</button>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+
+                        <template x-if="!soalAktif.pernyataan || soalAktif.pernyataan.length === 0">
+                            <div class="p-4 rounded-xl border border-[#dce6d3] bg-[#f8faf5] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <span class="text-sm sm:text-base font-medium text-[#193128] whitespace-pre-line"
+                                      x-text="soalAktif.pertanyaan || ''"></span>
                                 <div class="flex gap-2 shrink-0">
-                                    <button type="button" @click="pilihBenarSalah(pIdx, 'BENAR')"
+                                    <button type="button" @click="pilihBenarSalah(0, 'BENAR')"
                                             class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition"
-                                            :class="soalAktif.jawaban_dipilih && soalAktif.jawaban_dipilih[pIdx] === 'BENAR' ? 'bg-[#0d4a36] text-white border-[#0d4a36]' : 'bg-white border-[#d6dccf]'">BENAR</button>
-                                    <button type="button" @click="pilihBenarSalah(pIdx, 'SALAH')"
+                                            :class="soalAktif.jawaban_dipilih && soalAktif.jawaban_dipilih[0] === 'BENAR' ? 'bg-[#0d4a36] text-white border-[#0d4a36]' : 'bg-white border-[#d6dccf]'">BENAR</button>
+                                    <button type="button" @click="pilihBenarSalah(0, 'SALAH')"
                                             class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition"
-                                            :class="soalAktif.jawaban_dipilih && soalAktif.jawaban_dipilih[pIdx] === 'SALAH' ? 'bg-[#963d21] text-white border-[#963d21]' : 'bg-white border-[#d6dccf]'">SALAH</button>
+                                            :class="soalAktif.jawaban_dipilih && soalAktif.jawaban_dipilih[0] === 'SALAH' ? 'bg-[#963d21] text-white border-[#963d21]' : 'bg-white border-[#d6dccf]'">SALAH</button>
                                 </div>
                             </div>
                         </template>
@@ -211,12 +306,17 @@
 
                 {{-- 5. URAIAN / ESSAY --}}
                 <template x-if="soalAktif.jenis === 'uraian'">
-                    <textarea x-model="soalAktif.jawaban_teks" 
-                              @input="queueSaveUraian(soalAktif.jawaban_id, soalAktif.jawaban_teks)" 
-                              @blur="simpanUraianLangsung(soalAktif.jawaban_id, soalAktif.jawaban_teks)"
-                              rows="6"
-                              class="w-full rounded-xl border border-[#d6dccf] p-4 text-sm focus:ring-2 focus:ring-[#0d4a36] focus:outline-none" 
-                              placeholder="Tulis jawaban uraian di sini..."></textarea>
+                    <div class="space-y-2">
+                        <textarea x-model="soalAktif.jawaban_teks"
+                                  @input="onUraianInput(soalAktif)"
+                                  @blur="simpanUraianLangsung(soalAktif.jawaban_id, soalAktif.jawaban_teks)"
+                                  rows="6"
+                                  class="w-full rounded-xl border border-[#d6dccf] p-4 text-sm text-[#193128] select-text focus:ring-2 focus:ring-[#0d4a36] focus:outline-none"
+                                  placeholder="Tulis jawaban uraian di sini..."></textarea>
+                        <p class="text-[11px] text-[#617064]">
+                            Jawaban uraian tersimpan otomatis ke server dan dicadangkan di browser agar tetap aman saat halaman di-refresh.
+                        </p>
+                    </div>
                 </template>
             </div>
 
@@ -270,8 +370,13 @@
 
 <script>
 function cbtApp() {
-    const storageKey = 'cbt_active_index_{{ $sesi->id }}';
-    const savedIndex = localStorage.getItem(storageKey);
+    const sesiId = {{ $sesi->id }};
+    const indexStorageKey = `cbt_active_index_${sesiId}`;
+    const savedIndex = localStorage.getItem(indexStorageKey);
+
+    function uraianDraftKey(jawabanId) {
+        return `cbt_uraian_draft_${sesiId}_${jawabanId}`;
+    }
 
     return {
         soals: @json($soalList),
@@ -280,12 +385,12 @@ function cbtApp() {
         statusSimpan: 'saved',
         modalKonfirmasi: false,
         timerInterval: null,
-        uraianTimeouts: {}, // Penyimpanan jeda waktu aman per ID soal uraian
+        uraianTimeouts: {},
 
-        get soalAktif() { return this.soals[this.activeIndex]; },
+        get soalAktif() { return this.soals[this.activeIndex] || this.soals[0]; },
 
         isDijawab(item) {
-            if (item.jenis === 'uraian') return item.jawaban_teks && item.jawaban_teks.trim() !== '';
+            if (item.jenis === 'uraian') return typeof item.jawaban_teks === 'string' && item.jawaban_teks.trim() !== '';
             if (item.jenis === 'pg_kompleks' || item.jenis === 'benar_salah') {
                 return Array.isArray(item.jawaban_dipilih) && item.jawaban_dipilih.length > 0;
             }
@@ -293,35 +398,63 @@ function cbtApp() {
         },
 
         init() {
+            if (this.activeIndex < 0 || this.activeIndex >= this.soals.length) {
+                this.activeIndex = 0;
+            }
+
+            this.soals.forEach((item) => {
+                if (item.jenis === 'uraian') {
+                    const draft = localStorage.getItem(uraianDraftKey(item.jawaban_id));
+                    if ((!item.jawaban_teks || item.jawaban_teks.trim() === '') && draft !== null && draft.trim() !== '') {
+                        item.jawaban_teks = draft;
+                        this.simpan({ jawaban_id: item.jawaban_id, jawaban_teks: draft });
+                    } else if (item.jawaban_teks) {
+                        localStorage.setItem(uraianDraftKey(item.jawaban_id), item.jawaban_teks);
+                    }
+                }
+            });
+
             if (window.lucide) lucide.createIcons();
-            
+
             this.$watch('activeIndex', (newVal, oldVal) => {
                 const oldSoal = this.soals[oldVal];
                 if (oldSoal && oldSoal.jenis === 'uraian') {
                     this.simpanUraianLangsung(oldSoal.jawaban_id, oldSoal.jawaban_teks);
                 }
-                localStorage.setItem(storageKey, newVal);
+                localStorage.setItem(indexStorageKey, newVal);
             });
 
-            // PENGAMAN SAAT REFRESH / TUTUP TAB: Paksa simpan teks uraian aktif
             window.addEventListener('beforeunload', () => {
-                if (this.soalAktif && this.soalAktif.jenis === 'uraian' && this.soalAktif.jawaban_teks) {
+                this.soals.forEach((item) => {
+                    if (item.jenis === 'uraian') {
+                        localStorage.setItem(uraianDraftKey(item.jawaban_id), item.jawaban_teks ?? '');
+                    }
+                });
+
+                if (this.soalAktif && this.soalAktif.jenis === 'uraian') {
                     const dataKirim = JSON.stringify({
-                        sesi_id: {{ $sesi->id }},
+                        sesi_id: sesiId,
                         jawaban_id: this.soalAktif.jawaban_id,
-                        jawaban_teks: this.soalAktif.jawaban_teks
+                        jawaban_teks: this.soalAktif.jawaban_teks ?? ''
                     });
-                    // navigator.sendBeacon menjamin data terkirim meski halaman langsung direfresh
-                    navigator.sendBeacon('{{ route("student.cbt.simpan-jawaban") }}', new Blob([dataKirim], { type: 'application/json' }));
+                    fetch('{{ route("student.cbt.simpan-jawaban") }}', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                        },
+                        body: dataKirim,
+                        keepalive: true
+                    }).catch(() => {});
                 }
             });
 
             this.timerInterval = setInterval(() => {
                 if (this.sisaDetik > 0) this.sisaDetik--;
-                else { 
-                    clearInterval(this.timerInterval); 
-                    localStorage.removeItem(storageKey); 
-                    this.submitFinal(true); 
+                else {
+                    clearInterval(this.timerInterval);
+                    this.submitFinal(true);
                 }
             }, 1000);
         },
@@ -333,9 +466,9 @@ function cbtApp() {
             return [h, m, s].map(v => String(v).padStart(2, '0')).join(':');
         },
 
-        async pilihPg(val) { 
-            this.soalAktif.jawaban_dipilih = val; 
-            await this.simpan({ jawaban_id: this.soalAktif.jawaban_id, jawaban_dipilih: val }); 
+        async pilihPg(val) {
+            this.soalAktif.jawaban_dipilih = val;
+            await this.simpan({ jawaban_id: this.soalAktif.jawaban_id, jawaban_dipilih: val });
         },
 
         async pilihPgKompleks(val) {
@@ -346,11 +479,14 @@ function cbtApp() {
             if (idx > -1) {
                 this.soalAktif.jawaban_dipilih.splice(idx, 1);
             } else {
+                if (this.soalAktif.jawaban_dipilih.length >= 2) {
+                    return;
+                }
                 this.soalAktif.jawaban_dipilih.push(val);
             }
-            await this.simpan({ 
-                jawaban_id: this.soalAktif.jawaban_id, 
-                jawaban_dipilih: JSON.stringify(this.soalAktif.jawaban_dipilih) 
+            await this.simpan({
+                jawaban_id: this.soalAktif.jawaban_id,
+                jawaban_dipilih: JSON.stringify(this.soalAktif.jawaban_dipilih)
             });
         },
 
@@ -359,30 +495,36 @@ function cbtApp() {
                 this.soalAktif.jawaban_dipilih = {};
             }
             this.soalAktif.jawaban_dipilih[pIdx] = val;
-            await this.simpan({ 
-                jawaban_id: this.soalAktif.jawaban_id, 
-                jawaban_dipilih: JSON.stringify(this.soalAktif.jawaban_dipilih) 
+            await this.simpan({
+                jawaban_id: this.soalAktif.jawaban_id,
+                jawaban_dipilih: JSON.stringify(this.soalAktif.jawaban_dipilih)
             });
         },
 
-        async pilihAngket(val) { 
-            this.soalAktif.jawaban_dipilih = val; 
-            await this.simpan({ jawaban_id: this.soalAktif.jawaban_id, jawaban_dipilih: String(val) }); 
+        async pilihAngket(val) {
+            this.soalAktif.jawaban_dipilih = val;
+            await this.simpan({ jawaban_id: this.soalAktif.jawaban_id, jawaban_dipilih: String(val) });
         },
 
-        // Fungsi Queue Uraian dengan ID Spesifik
+        onUraianInput(item) {
+            const teks = item.jawaban_teks ?? '';
+            localStorage.setItem(uraianDraftKey(item.jawaban_id), teks);
+            this.queueSaveUraian(item.jawaban_id, teks);
+        },
+
         queueSaveUraian(jawabanId, teks) {
             this.statusSimpan = 'saving';
             clearTimeout(this.uraianTimeouts[jawabanId]);
             this.uraianTimeouts[jawabanId] = setTimeout(() => {
-                this.simpan({ jawaban_id: jawabanId, jawaban_teks: teks });
-            }, 600);
+                this.simpan({ jawaban_id: jawabanId, jawaban_teks: teks ?? '' });
+            }, 500);
         },
 
         simpanUraianLangsung(jawabanId, teks) {
             clearTimeout(this.uraianTimeouts[jawabanId]);
             if (jawabanId) {
-                this.simpan({ jawaban_id: jawabanId, jawaban_teks: teks });
+                localStorage.setItem(uraianDraftKey(jawabanId), teks ?? '');
+                this.simpan({ jawaban_id: jawabanId, jawaban_teks: teks ?? '' });
             }
         },
 
@@ -394,40 +536,62 @@ function cbtApp() {
         async simpan(payload) {
             this.statusSimpan = 'saving';
             const dataKirim = {
-                sesi_id: {{ $sesi->id }},
+                sesi_id: sesiId,
                 ...payload
             };
 
             try {
-                // Tambahkan keepalive: true agar aman saat halaman direfresh mendadak
                 const res = await fetch('{{ route("student.cbt.simpan-jawaban") }}', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                    },
                     body: JSON.stringify(dataKirim),
-                    keepalive: true 
+                    keepalive: true
                 });
                 const data = await res.json();
-                this.statusSimpan = data.success ? 'saved' : 'error';
-            } catch (e) { this.statusSimpan = 'error'; }
+                this.statusSimpan = (res.ok && data.success) ? 'saved' : 'error';
+            } catch (e) {
+                this.statusSimpan = 'error';
+            }
+        },
+
+        clearLocalStorageSesi() {
+            localStorage.removeItem(indexStorageKey);
+            Object.keys(localStorage).forEach((key) => {
+                if (key.startsWith(`cbt_uraian_draft_${sesiId}_`)) {
+                    localStorage.removeItem(key);
+                }
+            });
         },
 
         async submitFinal(isAuto = false) {
-            // Pastikan jika sedang di soal uraian, simpan teks terakhir sebelum dikumpul
             if (this.soalAktif && this.soalAktif.jenis === 'uraian') {
-                this.simpanUraianLangsung(this.soalAktif.jawaban_id, this.soalAktif.jawaban_teks);
+                await this.simpan({
+                    jawaban_id: this.soalAktif.jawaban_id,
+                    jawaban_teks: this.soalAktif.jawaban_teks ?? ''
+                });
             }
 
             try {
                 const res = await fetch('{{ route("student.cbt.selesai") }}', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
-                    body: JSON.stringify({ sesi_id: {{ $sesi->id }} })
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                    },
+                    body: JSON.stringify({ sesi_id: sesiId })
                 });
                 const data = await res.json();
-                
-                localStorage.removeItem(storageKey);
+
+                this.clearLocalStorageSesi();
                 window.location.href = data.redirect || '{{ route("student.dashboard") }}';
-            } catch (e) { if (isAuto) window.location.reload(); }
+            } catch (e) {
+                if (isAuto) window.location.reload();
+            }
         }
     };
 }

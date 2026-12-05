@@ -15,13 +15,55 @@ class DashboardController extends Controller
         $user = auth()->user();
 
         $pendaftaran = $user->pendaftaran()
-            ->with(['jenjang', 'gelombang', 'pembayaran', 'berkas', 'ujianPakets', 'ujianSesis'])
+            ->with([
+                'jenjang',
+                'gelombang.gelombangPakets.paket',
+                'pembayaran',
+                'berkas',
+                'ujianPakets',
+                'ujianSesis',
+            ])
             ->first();
 
-        // Pastikan jika metode ujian belum diisi, otomatis diset ke cbt_internal agar tombol aktif
-        if ($pendaftaran && $pendaftaran->status_ujian === 'Ujian Dibuka' && $pendaftaran->metode_ujian !== 'cbt_internal') {
-            $pendaftaran->update(['metode_ujian' => 'cbt_internal']);
-            $pendaftaran->refresh();
+        if ($pendaftaran) {
+            // Cek apakah seluruh paket ujian peserta sudah selesai
+            $paketIds = $pendaftaran->ujianPakets->pluck('id');
+            if ($paketIds->isEmpty() && $pendaftaran->gelombang) {
+                $paketIds = $pendaftaran->gelombang->gelombangPakets->pluck('ujian_paket_id')->filter();
+            }
+
+            $totalPaket = $paketIds->unique()->count();
+            $totalSelesai = $totalPaket > 0
+                ? $pendaftaran->ujianSesis
+                    ->whereIn('ujian_paket_id', $paketIds->unique())
+                    ->where('status', 'selesai')
+                    ->count()
+                : 0;
+
+            if ($totalPaket > 0 && $totalSelesai >= $totalPaket && $pendaftaran->status_ujian !== 'Sudah Ujian') {
+                $avgSkor = $pendaftaran->ujianSesis
+                    ->whereIn('ujian_paket_id', $paketIds->unique())
+                    ->where('status', 'selesai')
+                    ->avg('skor_akhir');
+
+                $nilaiFormatted = $avgSkor !== null
+                    ? (fmod((float) $avgSkor, 1) == 0.0
+                        ? (string) (int) $avgSkor
+                        : number_format((float) $avgSkor, 2, '.', ''))
+                    : $pendaftaran->nilai_ujian;
+
+                $pendaftaran->update([
+                    'status_ujian' => 'Sudah Ujian',
+                    'nilai_ujian'  => $nilaiFormatted,
+                ]);
+                $pendaftaran->refresh();
+            }
+
+            // Pastikan jika metode ujian belum diisi, otomatis diset ke cbt_internal agar tombol aktif
+            if ($pendaftaran->status_ujian === 'Ujian Dibuka' && $pendaftaran->metode_ujian !== 'cbt_internal') {
+                $pendaftaran->update(['metode_ujian' => 'cbt_internal']);
+                $pendaftaran->refresh();
+            }
         }
 
         $pengumuman = Pengumuman::published()

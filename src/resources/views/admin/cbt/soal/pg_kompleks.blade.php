@@ -2,12 +2,13 @@
 
 @section('title', 'Kelola Soal PG Kompleks — ' . $paket->judul)
 @section('page-title', $paket->judul)
-@section('page-subtitle', 'Jenjang ' . $paket->jenjang->nama . ' • Tipe Soal: Pilihan Ganda Kompleks (Multi-Jawaban)')
+@section('page-subtitle', 'Jenjang ' . $paket->jenjang->nama . ' • Tipe Soal: Pilihan Ganda Kompleks (Maks. 2 Jawaban Benar)')
 
 @section('content')
 <div x-data="{
     modalEditSoal: false,
     editUrl: '',
+    kunciBaru: [],
     editSoal: {
         pertanyaan: '',
         bobot_nilai: 1,
@@ -19,26 +20,29 @@
         opsi_e: ''
     },
     bukaEditSoal(soal, url) {
-        // Salin data dasar soal
         this.editSoal = Object.assign({}, soal);
 
-        // Ubah kunci_jawaban menjadi array jika masih berupa string
         if (typeof this.editSoal.kunci_jawaban === 'string') {
-            this.editSoal.kunci_jawaban = this.editSoal.kunci_jawaban.split(',');
+            this.editSoal.kunci_jawaban = this.editSoal.kunci_jawaban
+                .split(',')
+                .map(s => s.trim())
+                .filter(Boolean);
+        } else if (!Array.isArray(this.editSoal.kunci_jawaban)) {
+            this.editSoal.kunci_jawaban = [];
         }
 
-        // Ambil dan uraikan opsi_json agar bisa dibaca oleh input modal edit
+        // Batasi maksimal 2 kunci saat dibuka untuk diedit
+        this.editSoal.kunci_jawaban = this.editSoal.kunci_jawaban.slice(0, 2);
+
         let parsedOpsi = {};
         if (soal.opsi_json) {
             parsedOpsi = typeof soal.opsi_json === 'string' ? JSON.parse(soal.opsi_json) : soal.opsi_json;
         }
 
-        // Petakan isi opsi_json ke properti editSoal.opsi_a, opsi_b, dst.
         ['A', 'B', 'C', 'D', 'E'].forEach(huruf => {
             let lower = huruf.toLowerCase();
             let dataOpsi = parsedOpsi[huruf] || parsedOpsi[huruf.toLowerCase()] || '';
-            
-            // Tangani jika format JSON berupa array/object (teks & gambar) atau string biasa
+
             if (typeof dataOpsi === 'object' && dataOpsi !== null) {
                 this.editSoal['opsi_' + lower] = dataOpsi.teks || '';
             } else {
@@ -48,9 +52,16 @@
 
         this.editUrl = url;
         this.modalEditSoal = true;
+    },
+    toggleKunciEdit(huruf) {
+        const idx = this.editSoal.kunci_jawaban.indexOf(huruf);
+        if (idx > -1) {
+            this.editSoal.kunci_jawaban.splice(idx, 1);
+        } else if (this.editSoal.kunci_jawaban.length < 2) {
+            this.editSoal.kunci_jawaban.push(huruf);
+        }
     }
 }" class="space-y-6">
-
 
     {{-- Top Navigation Bar --}}
     <div class="flex flex-wrap items-center justify-between gap-3">
@@ -78,7 +89,7 @@
             <div class="border-b border-[#edf0e9] pb-3 mb-4 flex items-center justify-between">
                 <h2 class="display-font text-base font-bold text-[#0d4a36]">Tambah Soal PG Kompleks</h2>
                 <span class="rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">
-                    Opsi {{ $isSma ? 'A - E' : 'A - D' }} (Multi-Jawaban)
+                    Opsi {{ $isSma ? 'A - E' : 'A - D' }} (Maks. 2 Kunci)
                 </span>
             </div>
 
@@ -95,7 +106,11 @@
                 </div>
 
                 <div class="space-y-3">
-                    <p class="text-[11px] font-semibold text-[#617064]">Opsi Jawaban & Centang Semua Kunci yang Benar:</p>
+                    <div class="flex items-center justify-between">
+                        <p class="text-[11px] font-semibold text-[#617064]">Opsi Jawaban & Centang Kunci Benar (Maks. 2):</p>
+                        <span class="text-[11px] font-bold text-[#0d4a36]" x-text="kunciBaru.length + ' / 2 dipilih'"></span>
+                    </div>
+
                     @foreach ($opsiList as $huruf)
                         @php
                             $lower = strtolower($huruf);
@@ -111,8 +126,14 @@
                             </div>
                             <div class="pl-9 space-y-1.5">
                                 <input type="file" name="{{ $fieldGambar }}" accept="image/*" class="block w-full text-[11px] text-[#365143]">
-                                <label class="inline-flex items-center gap-2 text-xs font-semibold text-[#0d4a36] cursor-pointer">
-                                    <input type="checkbox" name="kunci_jawaban[]" value="{{ $huruf }}" class="rounded text-[#0d4a36]">
+                                <label class="inline-flex items-center gap-2 text-xs font-semibold text-[#0d4a36] cursor-pointer"
+                                       :class="!kunciBaru.includes('{{ $huruf }}') && kunciBaru.length >= 2 ? 'opacity-40 cursor-not-allowed' : ''">
+                                    <input type="checkbox"
+                                           name="kunci_jawaban[]"
+                                           value="{{ $huruf }}"
+                                           x-model="kunciBaru"
+                                           :disabled="!kunciBaru.includes('{{ $huruf }}') && kunciBaru.length >= 2"
+                                           class="rounded text-[#0d4a36]">
                                     Jadikan Kunci Jawaban Benar
                                 </label>
                             </div>
@@ -152,20 +173,18 @@
                             </div>
 
                             <div class="flex items-center gap-1.5">
-                                {{-- Tombol Edit yang memanggil modal --}}
-                                {{-- BENAR (Mengarah ke update PG Kompleks) --}}
                                 <button type="button"
                                         @click='bukaEditSoal(@json($soal), "{{ route('admin.cbt.soal.pg-kompleks.update', $soal) }}")'
                                         class="rounded-lg border border-[#d6dccf] px-2.5 py-1 text-xs font-semibold text-[#365143] hover:bg-[#f4f8ee]">
                                     Edit
                                 </button>
-                                    {{-- BENAR (Mengarah ke destroy PG Kompleks) --}}
-                                    <form method="POST" action="{{ route('admin.cbt.soal.pg-kompleks.destroy', $soal) }}" onsubmit="return confirm('Hapus soal ini?')">  
+                                <form method="POST" action="{{ route('admin.cbt.soal.pg-kompleks.destroy', $soal) }}" onsubmit="return confirm('Hapus soal ini?')">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="rounded-lg border border-[#f2c1ae] px-2.5 py-1 text-xs font-semibold text-[#963d21] hover:bg-[#fff0ea]">Hapus</button>
                                 </form>
                             </div>
                         </div>
+
                         <div class="text-sm text-[#193128] whitespace-pre-line leading-relaxed">{{ $soal->pertanyaan }}</div>
 
                         @if ($soal->gambar)
@@ -176,7 +195,6 @@
 
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-2">
                             @php
-                                // Ambil data opsi dari JSON database
                                 $savedOpsi = is_array($soal->opsi_json) ? $soal->opsi_json : json_decode($soal->opsi_json, true) ?? [];
                             @endphp
 
@@ -240,7 +258,11 @@
                     </div>
 
                     <div class="space-y-3">
-                        <p class="text-[11px] font-semibold text-[#617064]">Opsi Jawaban & Centang Kunci Benar:</p>
+                        <div class="flex items-center justify-between">
+                            <p class="text-[11px] font-semibold text-[#617064]">Opsi Jawaban & Centang Kunci Benar (Maks. 2):</p>
+                            <span class="text-[11px] font-bold text-[#0d4a36]" x-text="(editSoal.kunci_jawaban ? editSoal.kunci_jawaban.length : 0) + ' / 2 dipilih'"></span>
+                        </div>
+
                         @foreach ($opsiList as $huruf)
                             @php
                                 $lower = strtolower($huruf);
@@ -254,8 +276,15 @@
                                     <input type="text" name="{{ $field }}" x-model="editSoal.{{ $field }}" placeholder="Teks pilihan {{ $huruf }}" class="field-control text-sm py-1.5 bg-white">
                                 </div>
                                 <div class="pl-9">
-                                    <label class="inline-flex items-center gap-2 text-xs font-semibold text-[#0d4a36] cursor-pointer">
-                                        <input type="checkbox" name="kunci_jawaban[]" value="{{ $huruf }}" :checked="editSoal.kunci_jawaban && editSoal.kunci_jawaban.includes('{{ $huruf }}')" class="rounded text-[#0d4a36]">
+                                    <label class="inline-flex items-center gap-2 text-xs font-semibold text-[#0d4a36] cursor-pointer"
+                                           :class="!(editSoal.kunci_jawaban && editSoal.kunci_jawaban.includes('{{ $huruf }}')) && (editSoal.kunci_jawaban && editSoal.kunci_jawaban.length >= 2) ? 'opacity-40 cursor-not-allowed' : ''">
+                                        <input type="checkbox"
+                                               name="kunci_jawaban[]"
+                                               value="{{ $huruf }}"
+                                               :checked="editSoal.kunci_jawaban && editSoal.kunci_jawaban.includes('{{ $huruf }}')"
+                                               @change="toggleKunciEdit('{{ $huruf }}')"
+                                               :disabled="!(editSoal.kunci_jawaban && editSoal.kunci_jawaban.includes('{{ $huruf }}')) && (editSoal.kunci_jawaban && editSoal.kunci_jawaban.length >= 2)"
+                                               class="rounded text-[#0d4a36]">
                                         Jadikan Kunci Jawaban Benar
                                     </label>
                                 </div>

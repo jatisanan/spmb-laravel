@@ -131,7 +131,7 @@
                 <tbody>
                     @forelse ($pendaftars as $index => $p)
                         <tr>
-                            <td class="text-center font-mono text-xs text-[#617064]" x-text="{{ $pendaftars->firstItem() + $index }}"></td>
+                            <td class="text-center font-mono text-xs text-[#617064]">{{ $pendaftars->firstItem() + $index }}</td>
                             <td>
                                 <p class="font-bold text-[#0d4a36]">{{ $p->nama_lengkap ?? '—' }}</p>
                                 <p class="font-mono text-xs text-[#617064]">{{ $p->nomor_pendaftaran }}</p>
@@ -149,6 +149,7 @@
                                             $skorTampil = fmod((float)$sesi->skor_akhir, 1) == 0
                                                 ? (int) $sesi->skor_akhir
                                                 : number_format((float)$sesi->skor_akhir, 2);
+                                            $jenisSesi = $sesi->jawabans->first()?->snapshot_soal['jenis'] ?? null;
                                         @endphp
                                         <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e1e9da] bg-[#fafcf8] p-2.5 text-xs">
                                             <div class="min-w-0 flex-1">
@@ -170,11 +171,29 @@
 
                                             <div class="flex items-center gap-3">
                                                 @if ($selesai)
-                                                    <div class="hidden md:flex items-center gap-1 font-bold">
-                                                        <span class="rounded bg-emerald-100 text-emerald-800 px-1.5 py-0.5 text-[10px]" title="Benar">{{ $sesi->jumlah_benar }}B</span>
-                                                        <span class="rounded bg-rose-100 text-rose-800 px-1.5 py-0.5 text-[10px]" title="Salah">{{ $sesi->jumlah_salah }}S</span>
-                                                        <span class="rounded bg-gray-100 text-gray-700 px-1.5 py-0.5 text-[10px]" title="Kosong">{{ $sesi->jumlah_kosong }}K</span>
-                                                    </div>
+                                                    @if ($jenisSesi === 'uraian')
+                                                        <span class="hidden md:inline-flex rounded bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-bold">
+                                                            {{ $sesi->jumlah_kosong }} Kosong • Koreksi Manual
+                                                        </span>
+                                                    @elseif ($jenisSesi === 'angket')
+                                                        @php
+                                                            $totalButirAngket = $sesi->jawabans->count();
+                                                            $terjawabAngket = max(0, $totalButirAngket - (int) $sesi->jumlah_kosong);
+                                                        @endphp
+                                                        <span class="hidden md:inline-flex rounded bg-purple-100 text-purple-800 px-2 py-0.5 text-[10px] font-bold">
+                                                            Terjawab {{ $terjawabAngket }}/{{ $totalButirAngket }} Butir
+                                                            @if ($sesi->jumlah_kosong > 0)
+                                                                ({{ $sesi->jumlah_kosong }} Kosong)
+                                                            @endif
+                                                        </span>
+                                                    @else
+                                                        <div class="hidden md:flex items-center gap-1 font-bold">
+                                                            <span class="rounded bg-emerald-100 text-emerald-800 px-1.5 py-0.5 text-[10px]" title="Benar">{{ $sesi->jumlah_benar }}B</span>
+                                                            <span class="rounded bg-rose-100 text-rose-800 px-1.5 py-0.5 text-[10px]" title="Salah">{{ $sesi->jumlah_salah }}S</span>
+                                                            <span class="rounded bg-gray-100 text-gray-700 px-1.5 py-0.5 text-[10px]" title="Kosong">{{ $sesi->jumlah_kosong }}K</span>
+                                                        </div>
+                                                    @endif
+
                                                     <span class="inline-flex items-center justify-center rounded-lg bg-[#0d4a36] px-2.5 py-1 text-xs font-extrabold text-[#e9d28b]">
                                                         Skor: {{ $skorTampil }}
                                                     </span>

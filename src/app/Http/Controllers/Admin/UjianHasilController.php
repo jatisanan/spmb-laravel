@@ -19,7 +19,12 @@ class UjianHasilController extends Controller
         $jenjangs = Jenjang::where('aktif', true)->orderBy('urutan')->get();
         $pakets   = UjianPaket::with('jenjang')->orderBy('judul')->get();
 
-        $query = Pendaftaran::with(['jenjang', 'ujianPakets', 'ujianSesis.paket']);
+        $query = Pendaftaran::with([
+            'jenjang',
+            'ujianPakets',
+            'ujianSesis.paket',
+            'ujianSesis.jawabans',
+        ]);
 
         if ($request->filled('jenjang_id')) {
             $query->where('jenjang_id', $request->jenjang_id);
@@ -29,7 +34,6 @@ class UjianHasilController extends Controller
             $query->whereHas('ujianSesis', fn ($q) => $q->where('ujian_paket_id', $request->ujian_paket_id));
         }
 
-        // Default filter ke 'selesai' jika parameter status tidak ada sama sekali di URL
         $status = $request->input('status', 'selesai');
         if ($status !== '') {
             $query->whereHas('ujianSesis', fn ($q) => $q->where('status', $status));
@@ -67,6 +71,170 @@ class UjianHasilController extends Controller
         return view('admin.cbt.hasil.show', compact('sesi'));
     }
 
+    public function simpanNilaiUraian(Request $request, UjianSesi $sesi): RedirectResponse
+    {
+        $sesi->load(['jawabans', 'pendaftaran']);
+
+        $validated = $request->validate([
+            'nilai'   => ['nullable', 'array'],
+            'nilai.*' => ['nullable', 'numeric', 'min:0'],
+        ]);
+
+        $inputNilai = $validated['nilai'] ?? [];
+
+        DB::transaction(function () use ($sesi, $inputNilai) {
+            foreach ($sesi->jawabans as $jwb) {
+                $snap = is_array($jwb->snapshot_soal) ? $jwb->snapshot_soal : [];
+                if (($snap['jenis'] ?? null) !== 'uraian') {
+                    continue;
+                }
+
+                $maxBobot = max(1, (float) ($snap['bobot_nilai'] ?? 1));
+                if (array_key_exists($jwb->id, $inputNilai) && $inputNilai[$jwb->id] !== null && $inputNilai[$jwb->id] !== '') {
+                    $skorUraian = min($maxBobot, max(0, (float) $inputNilai[$jwb->id]));
+                    $snap['nilai_manual'] = round($skorUraian, 2);
+                } else {
+                    unset($snap['nilai_manual']);
+                }
+
+                $jwb->update(['snapshot_soal' => $snap]);
+            }
+
+            $sesi->refresh()->load('jawabans');
+
+            $totalSkor = 0;
+            $kosong = 0;
+
+            foreach ($sesi->jawabans as $jwb) {
+                $snap = is_array($jwb->snapshot_soal) ? $jwb->snapshot_soal : [];
+                $jenis = $snap['jenis'] ?? 'pilihan_ganda';
+                $bobot = max(1, (int) ($snap['bobot_nilai'] ?? 1));
+
+                if ($jenis === 'uraian') {
+                    if (isset($snap['nilai_manual']) && $snap['nilai_manual'] !== null && $snap['nilai_manual'] !== '') {
+                        $totalSkor += (float) $snap['nilai_manual'];
+                    } elseif (blank(trim((string) $jwb->jawaban_teks))) {
+                        $kosong++;
+                    }
+                    continue;
+                }
+
+                if ($jenis === 'angket') {
+                    $skala = in_array((int) ($snap['skala'] ?? $snap['bobot_nilai'] ?? 5), [4, 5], true)
+                        ? (int) ($snap['skala'] ?? $snap['bobot_nilai'] ?? 5)
+                        : 5;
+                    $sifat = ($snap['sifat'] ?? 'positif') === 'negatif' ? 'negatif' : 'positif';
+                    $raw = $jwb->jawaban_dipilih;
+                    if ($raw === null || trim((string) $raw) === '') {
+                        $kosong++;
+                        continue;
+                    }
+                    $val = (int) trim((string) $raw);
+                    if ($val < 1 || $val > $skala) {
+                        $kosong++;
+                        continue;
+                    }
+                    $totalSkor += ($sifat === 'negatif') ? (($skala + 1) - $val) : $val;
+                    continue;
+                }
+
+                if ($jenis === 'pg_kompleks') {
+                    $rawJwb = $jwb->jawaban_dipilih;
+                    $dipilihArr = is_array($rawJwb)
+                        ? $rawJwb
+                        : ((is_string($rawJwb) && str_starts_with(trim($rawJwb), '['))
+                            ? (json_decode($rawJwb, true) ?? [])
+                            : array_filter(array_map('trim', explode(',', (string) $rawJwb))));
+                    $dipilihNorm = collect($dipilihArr)->map(fn ($v) => strtoupper(trim((string) $v)))->filter()->unique()->values()->all();
+
+                    if (empty($dipilihNorm)) {
+                        $kosong++;
+                        continue;
+                    }
+
+                    $kunciRaw = $snap['kunci_jawaban'] ?? [];
+                    $kunciArr = is_array($kunciRaw)
+                        ? $kunciRaw
+                        : ((is_string($kunciRaw) && str_starts_with(trim($kunciRaw), '['))
+                            ? (json_decode($kunciRaw, true) ?? [])
+                            : array_filter(array_map('trim', explode(',', (string) $kunciRaw))));
+                    $kunciNorm = collect($kunciArr)->map(fn ($v) => strtoupper(trim((string) $v)))->filter()->unique()->values()->all();
+
+                    $cocok = count(array_intersect($dipilihNorm, $kunciNorm));
+                    if ($cocok > 0) {
+                        $totalSkor += $cocok;
+                    }
+                    continue;
+                }
+
+                if ($jenis === 'benar_salah') {
+                    $rawBs = $jwb->jawaban_dipilih;
+                    if (is_array($rawBs)) {
+                        $firstVal = reset($rawBs);
+                    } elseif (is_string($rawBs) && trim($rawBs) !== '') {
+                        $trimmed = trim($rawBs);
+                        if (str_starts_with($trimmed, '[') || str_starts_with($trimmed, '{')) {
+                            $decoded = json_decode($trimmed, true);
+                            $firstVal = is_array($decoded) ? reset($decoded) : $trimmed;
+                        } else {
+                            $firstVal = $trimmed;
+                        }
+                    } else {
+                        $firstVal = null;
+                    }
+
+                    $normVal = function ($v) {
+                        if ($v === null || is_array($v) || is_object($v)) return null;
+                        $s = strtoupper(trim((string) $v));
+                        if (in_array($s, ['B', 'BENAR', 'TRUE', '1'], true)) return 'BENAR';
+                        if (in_array($s, ['S', 'SALAH', 'FALSE', '0'], true)) return 'SALAH';
+                        return $s !== '' ? $s : null;
+                    };
+
+                    $dip = $normVal($firstVal);
+                    $kun = $normVal($snap['kunci_jawaban'] ?? null);
+                    if ($dip === null) {
+                        $kosong++;
+                    } elseif ($kun !== null && $dip === $kun) {
+                        $totalSkor += $bobot;
+                    }
+                    continue;
+                }
+
+                if (blank($jwb->jawaban_dipilih)) {
+                    $kosong++;
+                } elseif (strtoupper(trim((string) $jwb->jawaban_dipilih)) === strtoupper(trim((string) ($snap['kunci_jawaban'] ?? '')))) {
+                    $totalSkor += $bobot;
+                }
+            }
+
+            $sesi->update([
+                'skor_akhir'    => round($totalSkor, 2),
+                'jumlah_kosong' => $kosong,
+            ]);
+
+            $pendaftaran = $sesi->pendaftaran;
+            if ($pendaftaran && $pendaftaran->status_ujian === 'Sudah Ujian') {
+                $paketIds = $pendaftaran->ujianPakets()->pluck('ujian_pakets.id')->unique()->values();
+                if ($paketIds->isNotEmpty()) {
+                    $avgSkor = UjianSesi::where('pendaftaran_id', $pendaftaran->id)
+                        ->whereIn('ujian_paket_id', $paketIds)
+                        ->where('status', 'selesai')
+                        ->avg('skor_akhir');
+
+                    if ($avgSkor !== null) {
+                        $nilaiFormatted = fmod((float) $avgSkor, 1) == 0.0
+                            ? (string) (int) $avgSkor
+                            : number_format((float) $avgSkor, 2, '.', '');
+                        $pendaftaran->update(['nilai_ujian' => $nilaiFormatted]);
+                    }
+                }
+            }
+        });
+
+        return back()->with('success', 'Nilai uraian berhasil disimpan dan skor akhir sesi telah diperbarui.');
+    }
+
     public function reset(UjianSesi $sesi): RedirectResponse
     {
         abort_unless(auth()->user()->role === 'super_admin', 403, 'Hanya Super Admin yang berhak menghapus atau mereset hasil ujian CBT.');
@@ -97,7 +265,11 @@ class UjianHasilController extends Controller
 
     public function export(Request $request)
     {
-        $query = UjianSesi::with(['pendaftaran.jenjang', 'paket']);
+        $query = UjianSesi::with([
+            'pendaftaran.jenjang',
+            'paket',
+            'jawabans' => fn ($q) => $q->orderBy('nomor_urut'),
+        ]);
 
         if ($request->filled('jenjang_id')) {
             $query->whereHas('pendaftaran', fn ($q) => $q->where('jenjang_id', $request->jenjang_id));
@@ -108,34 +280,142 @@ class UjianHasilController extends Controller
         if ($request->filled('status')) {
             $query->where('status', $request->status);
         }
+        if ($request->filled('q')) {
+            $search = $request->q;
+            $query->whereHas('pendaftaran', function ($q) use ($search) {
+                $q->where('nama_lengkap', 'like', "%{$search}%")
+                  ->orWhere('nomor_pendaftaran', 'like', "%{$search}%")
+                  ->orWhere('nisn', 'like', "%{$search}%");
+            });
+        }
 
         $rows = $query->latest('waktu_mulai')->get();
-        $filename = 'rekap-hasil-cbt-' . date('Y-m-d') . '.csv';
+        $filename = 'rekap-hasil-cbt-lengkap-' . date('Y-m-d') . '.csv';
+
+        if (ob_get_level()) {
+            ob_end_clean();
+        }
 
         return response()->stream(function () use ($rows) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
 
             fputcsv($out, [
-                'Nomor Pendaftaran', 'Nama Lengkap', 'NISN', 'Jenjang',
-                'Paket Soal', 'Status', 'Waktu Mulai', 'Waktu Selesai',
-                'Benar', 'Salah', 'Kosong', 'Skor Akhir',
+                'ID Sesi',
+                'Nomor Pendaftaran',
+                'Nama Lengkap',
+                'NISN',
+                'Jenjang',
+                'Paket Soal',
+                'Jenis Soal Paket',
+                'Status Sesi',
+                'Waktu Mulai',
+                'Waktu Selesai',
+                'Durasi Pengerjaan (Menit)',
+                'Jumlah Soal',
+                'Benar',
+                'Salah',
+                'Kosong',
+                'Nilai Uraian Manual',
+                'Skor Akhir',
+                'Rincian Jawaban Per Nomor',
             ]);
 
             foreach ($rows as $r) {
+                $jawabans = $r->jawabans ?? collect();
+                $jenisList = [];
+                $nilaiUraianManual = 0.0;
+                $rincianItems = [];
+
+                foreach ($jawabans as $jwb) {
+                    $snap = is_array($jwb->snapshot_soal) ? $jwb->snapshot_soal : [];
+                    $jenis = $snap['jenis'] ?? 'pilihan_ganda';
+                    $jenisList[] = $jenis;
+
+                    if ($jenis === 'uraian') {
+                        $nilaiManual = isset($snap['nilai_manual']) && $snap['nilai_manual'] !== '' && $snap['nilai_manual'] !== null
+                            ? (float) $snap['nilai_manual']
+                            : null;
+
+                        if ($nilaiManual !== null) {
+                            $nilaiUraianManual += $nilaiManual;
+                        }
+
+                        $teksJwb = trim((string) ($jwb->jawaban_teks ?? ''));
+                        $rincianItems[] = sprintf(
+                            'No.%s [Uraian]: %s (Nilai: %s)',
+                            $jwb->nomor_urut,
+                            $teksJwb !== '' ? $teksJwb : '-',
+                            $nilaiManual !== null ? $nilaiManual : 'Belum dinilai'
+                        );
+                    } elseif ($jenis === 'pg_kompleks') {
+                        $rawJwb = $jwb->jawaban_dipilih;
+                        $dipArr = is_array($rawJwb)
+                            ? $rawJwb
+                            : ((is_string($rawJwb) && str_starts_with(trim($rawJwb), '['))
+                                ? (json_decode($rawJwb, true) ?? [])
+                                : array_filter(array_map('trim', explode(',', (string) $rawJwb))));
+                        $kunciRaw = $snap['kunci_jawaban'] ?? [];
+                        $kunciArr = is_array($kunciRaw)
+                            ? $kunciRaw
+                            : ((is_string($kunciRaw) && str_starts_with(trim($kunciRaw), '['))
+                                ? (json_decode($kunciRaw, true) ?? [])
+                                : array_filter(array_map('trim', explode(',', (string) $kunciRaw))));
+
+                        $rincianItems[] = sprintf(
+                            'No.%s [PG Kompleks]: Pilih=%s | Kunci=%s',
+                            $jwb->nomor_urut,
+                            !empty($dipArr) ? implode(',', $dipArr) : '-',
+                            !empty($kunciArr) ? implode(',', $kunciArr) : '-'
+                        );
+                    } else {
+                        $dipVal = $jwb->jawaban_dipilih;
+                        if (is_array($dipVal)) {
+                            $dipStr = json_encode($dipVal, JSON_UNESCAPED_UNICODE);
+                        } else {
+                            $dipStr = (string) ($dipVal ?? '-');
+                        }
+                        $kunciStr = (string) ($snap['kunci_jawaban'] ?? '-');
+
+                        $rincianItems[] = sprintf(
+                            'No.%s [%s]: Pilih=%s | Kunci=%s',
+                            $jwb->nomor_urut,
+                            $jenis,
+                            $dipStr !== '' ? $dipStr : '-',
+                            $kunciStr !== '' ? $kunciStr : '-'
+                        );
+                    }
+                }
+
+                $jenisUnik = collect($jenisList)
+                    ->filter()
+                    ->unique()
+                    ->map(fn ($j) => str_replace('_', ' ', strtoupper($j)))
+                    ->implode(', ');
+
+                $durasiMenit = ($r->waktu_mulai && $r->waktu_submit)
+                    ? round($r->waktu_mulai->diffInSeconds($r->waktu_submit) / 60, 1)
+                    : '-';
+
                 fputcsv($out, [
-                    $r->pendaftaran?->nomor_pendaftaran,
-                    $r->pendaftaran?->nama_lengkap,
-                    $r->pendaftaran?->nisn,
-                    $r->pendaftaran?->jenjang?->nama,
-                    $r->paket?->judul,
+                    $r->id,
+                    $r->pendaftaran?->nomor_pendaftaran ?? '-',
+                    $r->pendaftaran?->nama_lengkap ?? '-',
+                    $r->pendaftaran?->nisn ?? '-',
+                    $r->pendaftaran?->jenjang?->nama ?? '-',
+                    $r->paket?->judul ?? $r->judul_paket_snapshot ?? '-',
+                    $jenisUnik !== '' ? $jenisUnik : '-',
                     $r->status === 'selesai' ? 'Selesai' : 'Sedang Mengerjakan',
-                    $r->waktu_mulai?->format('Y-m-d H:i:s'),
+                    $r->waktu_mulai?->format('Y-m-d H:i:s') ?? '-',
                     $r->waktu_submit?->format('Y-m-d H:i:s') ?? '-',
+                    $durasiMenit,
+                    $jawabans->count(),
                     $r->jumlah_benar,
                     $r->jumlah_salah,
                     $r->jumlah_kosong,
+                    round($nilaiUraianManual, 2),
                     $r->skor_akhir,
+                    implode(' ; ', $rincianItems),
                 ]);
             }
 
