@@ -128,14 +128,16 @@
                                                         title="Edit Pengaturan Paket">
                                                     <i data-lucide="settings" class="h-4 w-4"></i>
                                                 </button>
-                                                <form method="POST" action="{{ route('admin.cbt.paket.destroy', $paket) }}"
-                                                      onsubmit="return confirm('Hapus paket {{ $paket->judul }} beserta seluruh soal di dalamnya?')">
-                                                    @csrf
-                                                    @method('DELETE')
-                                                    <button type="submit" class="rounded-lg border border-[#f2c1ae] p-1.5 text-[#963d21] hover:bg-[#fff0ea]" title="Hapus Paket">
-                                                        <i data-lucide="trash-2" class="h-4 w-4"></i>
-                                                    </button>
-                                                </form>
+                                                @if (auth()->user()->role === 'super_admin')
+                                                    <form method="POST" action="{{ route('admin.cbt.paket.destroy', $paket) }}"
+                                                          onsubmit="return confirm('Hapus paket {{ $paket->judul }} beserta seluruh soal di dalamnya?')">
+                                                        @csrf
+                                                        @method('DELETE')
+                                                        <button type="submit" class="rounded-lg border border-[#f2c1ae] p-1.5 text-[#963d21] hover:bg-[#fff0ea]" title="Hapus Paket">
+                                                            <i data-lucide="trash-2" class="h-4 w-4"></i>
+                                                        </button>
+                                                    </form>
+                                                @endif
                                             </div>
                                         </td>
                                     </tr>

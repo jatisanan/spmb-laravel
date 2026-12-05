@@ -147,7 +147,7 @@
                class="sidebar-link {{ request()->routeIs('admin.cbt.index') || request()->routeIs('admin.cbt.paket.*') || request()->routeIs('admin.cbt.soal.*') ? 'active' : '' }}"
                title="Ujian CBT">
                 <i data-lucide="file-question" class="h-4 w-4 shrink-0"></i>
-                <span class="sidebar-label">Ujian CBT</span>
+                <span class="sidebar-label">Soal Ujian CBT</span>
             </a>
             <a href="{{ route('admin.cbt.monitor') }}"
                class="sidebar-link {{ request()->routeIs('admin.cbt.monitor*') ? 'active' : '' }}"

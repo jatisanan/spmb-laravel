@@ -13,7 +13,7 @@ services:
       - /docker/spmb-jatisanan/src:/var/www/html
     working_dir: /var/www/html
     restart: unless-stopped
-    cpu_shares: 10
+    cpu_shares: 512
     networks:
       - spmb-network
     environment:
@@ -24,8 +24,8 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "0.25"
-          memory: 256M
+          cpus: "0.5"
+          memory: 512M
 
   nginx:
     container_name: spmb-jatisanan-nginx
@@ -38,7 +38,7 @@ services:
     ports:
       - "8083:80"
     restart: unless-stopped
-    cpu_shares: 10
+    cpu_shares: 512
     networks:
       - spmb-network
     environment:
@@ -46,7 +46,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "0.25"
+          cpus: "0.5"
           memory: 256M
 
   queue:
@@ -61,7 +61,7 @@ services:
       - /docker/spmb-jatisanan/src:/var/www/html
     working_dir: /var/www/html
     restart: unless-stopped
-    cpu_shares: 10
+    cpu_shares: 256
     networks:
       - spmb-network
     environment:
