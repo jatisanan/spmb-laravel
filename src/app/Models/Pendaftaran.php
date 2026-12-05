@@ -53,6 +53,13 @@ class Pendaftaran extends Model
         return $this->belongsTo(User::class);
     }
 
+    public function ujianPakets()
+    {
+        return $this->belongsToMany(UjianPaket::class, 'pendaftaran_ujian_paket', 'pendaftaran_id', 'ujian_paket_id')
+                    ->withPivot(['status_pengerjaan', 'nilai'])
+                    ->withTimestamps();
+    }
+
     public function jenjang()
     {
         return $this->belongsTo(Jenjang::class);

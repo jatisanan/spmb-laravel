@@ -209,7 +209,7 @@
                                 'catatan' => $p->catatan_verifikasi ?? '',
                                 'ujian' => $p->status_ujian,
                                 'metode-ujian' => $p->metode_ujian ?? 'link_eksternal',
-                                'ujian-paket-id' => $p->ujian_paket_id ?? '',
+                                'ujian-paket-ids' => json_encode($p->ujianPakets ? $p->ujianPakets->map(fn($item) => (string)$item->id)->toArray() : []),
                                 'tanggal-ujian' => $p->tanggal_ujian?->format('Y-m-d') ?? '',
                                 'link-ujian' => $p->link_ujian ?? '',
                                 'nilai' => $p->nilai_ujian ?? '',
@@ -417,16 +417,16 @@
                 </div>
             </div>
 
-            {{-- Pilihan Paket Soal CBT (Dinamis sesuai Jenjang Santri) --}}
+            {{-- Pilihan Paket Soal CBT (Checkbox Multi-Select Tahapan Tes) --}}
             <div id="wrap-paket-cbt" class="hidden">
                 <label class="mb-1.5 block text-xs font-bold text-[#244535]">
-                    Pilih Paket Soal CBT (<span id="label-jenjang-cbt"></span>) <span class="text-red-600">*</span>
+                    Pilih Paket Soal Tahapan Tes (<span id="label-jenjang-cbt"></span>) <span class="text-red-600">*</span>
                 </label>
-                <select name="ujian_paket_id" id="input-paket-cbt" class="field-control">
-                    <option value="">-- Pilih Paket Soal CBT --</option>
-                </select>
+                <div id="container-paket-cbt" class="max-h-48 overflow-y-auto space-y-2 rounded-xl border border-[#d6dccf] bg-[#f8faf5] p-3">
+                    <!-- Dinamik via JS -->
+                </div>
                 <p id="hint-paket-cbt" class="mt-1 text-[11px] text-[#617064]">
-                    Hanya paket soal aktif pada jenjang santri ini yang ditampilkan.
+                    Centang satu atau beberapa paket soal yang menjadi tahapan ujian santri ini.
                 </p>
             </div>
 
@@ -575,6 +575,13 @@
 
     document.querySelectorAll('.btn-action').forEach(btn => {
         const id = btn.dataset.id;
+        let paketIds = [];
+        try {
+            paketIds = JSON.parse(btn.dataset.ujianPaketIds || '[]');
+        } catch (e) {
+            paketIds = [];
+        }
+
         state[id] = {
             id: id,
             jenjang_id: btn.dataset.jenjangId || '',
@@ -586,7 +593,7 @@
             catatan_verifikasi: btn.dataset.catatan,
             status_ujian: btn.dataset.ujian,
             metode_ujian: btn.dataset.metodeUjian || 'link_eksternal',
-            ujian_paket_id: btn.dataset.ujianPaketId || '',
+            ujian_paket_ids: paketIds,
             tanggal_ujian: btn.dataset.tanggalUjian,
             link_ujian: btn.dataset.linkUjian || '',
             nilai_ujian: btn.dataset.nilai,
@@ -601,28 +608,41 @@
         };
     });
 
-    // Helper: Isi dropdown paket CBT sesuai jenjang santri yang sedang dibuka
-    function populatePaketCbtOptions(jenjangId, jenjangNama, selectedPaketId) {
-        const select = document.getElementById('input-paket-cbt');
+    // Fungsi untuk merender checkbox paket CBT berdasarkan jenjang (Fleksibel Array/String)
+    function populatePaketCbtOptions(jenjangId, jenjangNama, selectedPaketIds) {
+        const container = document.getElementById('container-paket-cbt');
         const labelJenjang = document.getElementById('label-jenjang-cbt');
         const hint = document.getElementById('hint-paket-cbt');
 
         labelJenjang.textContent = jenjangNama || '';
-        select.innerHTML = '<option value="">-- Pilih Paket Soal CBT --</option>';
+        container.innerHTML = '';
 
         const list = PAKET_BY_JENJANG[jenjangId] || [];
         if (list.length === 0) {
             hint.innerHTML = `<span class="text-[#963d21] font-semibold">Belum ada paket soal aktif untuk jenjang ${jenjangNama}. Buat dulu di menu Ujian CBT.</span>`;
         } else {
-            hint.textContent = 'Hanya paket soal aktif pada jenjang santri ini yang ditampilkan.';
-            list.forEach(p => {
-                const opt = document.createElement('option');
-                opt.value = p.id;
-                opt.textContent = `${p.judul} (${p.soals_count} soal • ${p.durasi_menit} menit)`;
-                if (String(p.id) === String(selectedPaketId)) {
-                    opt.selected = true;
+            hint.textContent = 'Centang satu atau beberapa paket soal yang menjadi tahapan ujian santri ini.';
+            
+            let selectedArray = [];
+            if (Array.isArray(selectedPaketIds)) {
+                selectedArray = selectedPaketIds.map(id => String(id));
+            } else if (typeof selectedPaketIds === 'string') {
+                try {
+                    selectedArray = JSON.parse(selectedPaketIds || '[]').map(id => String(id));
+                } catch(e) {
+                    selectedArray = [];
                 }
-                select.appendChild(opt);
+            }
+
+            list.forEach(p => {
+                const isChecked = selectedArray.includes(String(p.id)) ? 'checked' : '';
+                const div = document.createElement('label');
+                div.className = 'flex items-center gap-2 text-xs font-medium text-[#244535] cursor-pointer p-1.5 rounded hover:bg-[#eef5e9]';
+                div.innerHTML = `
+                    <input type="checkbox" name="ujian_paket_ids[]" value="${p.id}" ${isChecked} class="rounded border-[#d6dccf] text-[#0d4a36] focus:ring-[#0d4a36]">
+                    <span>${p.judul} <span class="text-[10px] text-[#617064]">(${p.soals_count} soal • ${p.durasi_menit} mnt)</span></span>
+                `;
+                container.appendChild(div);
             });
         }
     }
@@ -643,7 +663,13 @@
                 let bgClass = 'bg-[#fff2ca] border-[#f0e0a8] text-[#805500]';
                 if (colorClass) bgClass = colorClass;
 
-                let dataAttrs = Object.entries(data).map(([k, v]) => `data-${k.replace(/_/g, '-')}="${v}"`).join(' ');
+                let dataAttrs = Object.entries(data).map(([k, v]) => {
+                    if (k === 'ujian_paket_ids') {
+                        const jsonVal = JSON.stringify(Array.isArray(v) ? v : []);
+                        return `data-ujian-paket-ids='${jsonVal}'`;
+                    }
+                    return `data-${k.replace(/_/g, '-')}="${v}"`;
+                }).join(' ');
 
                 cell.innerHTML = `
                     <button type="button" class="btn-action inline-flex items-center gap-1.5 rounded-lg border-2 px-3 py-1.5 text-xs font-bold shadow-md hover:shadow-lg hover:-translate-y-0.5 transition-all ${bgClass}"
@@ -722,7 +748,7 @@
             const radioMetode = document.querySelector(`#form-ujian input[name="metode_ujian"][value="${metodeVal}"]`);
             if (radioMetode) radioMetode.checked = true;
 
-            populatePaketCbtOptions(data.jenjang_id, data.jenjang_nama, data.ujian_paket_id);
+            populatePaketCbtOptions(data.jenjang_id, data.jenjang_nama, data.ujian_paket_ids);
 
             document.getElementById('input-link-ujian').value = data.link_ujian || '';
             document.getElementById('input-tanggal-ujian').value = data.tanggal_ujian || '';
@@ -786,7 +812,7 @@
             wrapLink.classList.add('hidden');
             wrapTgl.classList.add('hidden');
             wrapNilai.classList.add('hidden');
-            document.getElementById('input-paket-cbt').value = '';
+            document.querySelectorAll('#container-paket-cbt input[type="checkbox"]').forEach(cb => cb.checked = false);
             document.getElementById('input-link-ujian').value = '';
             document.getElementById('input-tanggal-ujian').value = '';
             document.getElementById('input-nilai-ujian').value = '';

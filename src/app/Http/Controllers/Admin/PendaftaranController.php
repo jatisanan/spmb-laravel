@@ -191,28 +191,30 @@ class PendaftaranController extends Controller
         return back()->with('success', 'Status verifikasi diperbarui.');
     }
 
-    public function updateUjian(Request $request, Pendaftaran$pendaftaran): RedirectResponse|JsonResponse
+    public function updateUjian(Request $request, Pendaftaran $pendaftaran): RedirectResponse|JsonResponse
     {
-        if ($pendaftaran->status_verifikasi !== 'Terverifikasi') {$msg = 'Pendaftar harus terverifikasi terlebih dahulu sebelum menjadwalkan ujian.';
+        if ($pendaftaran->status_verifikasi !== 'Terverifikasi') {
+            $msg = 'Pendaftar harus terverifikasi terlebih dahulu sebelum menjadwalkan ujian.';
             if ($request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 422);
             }
             return back()->with('error', $msg);
         }
 
-        $validated =$request->validate([
-            'status_ujian'   => ['required', 'in:Belum Dijadwalkan,Terjadwal,Ujian Dibuka,Sudah Ujian'],
-            'metode_ujian'   => ['nullable', 'in:link_eksternal,cbt_internal'],
-            'ujian_paket_id' => ['nullable', 'exists:ujian_pakets,id'],
-            'tanggal_ujian'  => ['nullable', 'date'],
-            'link_ujian'     => ['nullable', 'url', 'max:500'],
-            'nilai_ujian'    => ['nullable', 'string', 'max:20'],
+        $validated = $request->validate([
+            'status_ujian'      => ['required', 'in:Belum Dijadwalkan,Terjadwal,Ujian Dibuka,Sudah Ujian'],
+            'metode_ujian'      => ['nullable', 'in:link_eksternal,cbt_internal'],
+            'ujian_paket_ids'   => ['nullable', 'array'],
+            'ujian_paket_ids.*' => ['exists:ujian_pakets,id'],
+            'tanggal_ujian'     => ['nullable', 'date'],
+            'link_ujian'        => ['nullable', 'url', 'max:500'],
+            'nilai_ujian'       => ['nullable', 'string', 'max:20'],
         ]);
 
-        $metode =$validated['metode_ujian'] ?? 'link_eksternal';
+        $metode = $validated['metode_ujian'] ?? 'link_eksternal';
 
-        // Wajib pilih paket soal jika memakai CBT Internal dan status bukan Belum Dijadwalkan
-        if ($validated['status_ujian'] !== 'Belum Dijadwalkan' &&$metode === 'cbt_internal' && empty($validated['ujian_paket_id'])) {$msg = 'Silakan pilih Paket Soal CBT terlebih dahulu.';
+        if ($validated['status_ujian'] !== 'Belum Dijadwalkan' && $metode === 'cbt_internal' && empty($validated['ujian_paket_ids'])) {
+            $msg = 'Silakan pilih minimal satu Paket Soal CBT tahapan tes.';
             if ($request->wantsJson()) {
                 return response()->json(['success' => false, 'message' => $msg], 422);
             }
@@ -220,39 +222,43 @@ class PendaftaranController extends Controller
         }
 
         if ($validated['status_ujian'] === 'Belum Dijadwalkan') {
-            $validated['metode_ujian']         = 'link_eksternal';$validated['ujian_paket_id']       = null;
-            $validated['tanggal_ujian']        = null;
-            $validated['link_ujian']           = null;
-            $validated['nilai_ujian']          = null;
-            $validated['status_kelulusan']     = 'Menunggu Hasil';
-            $validated['status_daftar_ulang']  = 'Belum Dibuka';$validated['tanggal_daftar_ulang'] = null;
-            $validated['link_daftar_ulang']    = null;
-        } elseif ($validated['status_ujian'] === 'Terjadwal' ||$validated['status_ujian'] === 'Ujian Dibuka') {
-            $validated['metode_ujian']         =$metode;
-            $validated['ujian_paket_id']       = $metode === 'cbt_internal' ? ($validated['ujian_paket_id'] ?? null) : null;
-            $validated['link_ujian']           = $metode === 'link_eksternal' ? ($validated['link_ujian'] ?? null) : null;
-            $validated['nilai_ujian']          = null;
-            $validated['status_kelulusan']     = 'Menunggu Hasil';
-            $validated['status_daftar_ulang']  = 'Belum Dibuka';$validated['tanggal_daftar_ulang'] = null;
-            $validated['link_daftar_ulang']    = null;
+            $validated['metode_ujian'] = 'link_eksternal';
+            $validated['tanggal_ujian'] = null;
+            $validated['link_ujian'] = null;
+            $validated['nilai_ujian'] = null;
+            $validated['status_kelulusan'] = 'Menunggu Hasil';
+            $validated['status_daftar_ulang'] = 'Belum Dibuka';
+            $validated['tanggal_daftar_ulang'] = null;
+            $validated['link_daftar_ulang'] = null;
+            $pendaftaran->update($validated);
+            $pendaftaran->ujianPakets()->sync([]);
         } else {
-            // Sudah Ujian
-            $validated['metode_ujian']   =$metode;
-            $validated['ujian_paket_id'] = $metode === 'cbt_internal' ? ($validated['ujian_paket_id'] ?? null) : null;
-            $validated['link_ujian']     = $metode === 'link_eksternal' ? ($validated['link_ujian'] ?? null) : null;
+            $pendaftaran->update([
+                'status_ujian'  => $validated['status_ujian'],
+                'metode_ujian'  => $metode,
+                'tanggal_ujian' => $validated['tanggal_ujian'] ?? null,
+                'link_ujian'    => $metode === 'link_eksternal' ? ($validated['link_ujian'] ?? null) : null,
+                'nilai_ujian'   => $validated['status_ujian'] === 'Sudah Ujian' ? ($validated['nilai_ujian'] ?? null) : null,
+            ]);
+
+            if ($metode === 'cbt_internal') {
+                $pendaftaran->ujianPakets()->sync($validated['ujian_paket_ids'] ?? []);
+            } else {
+                $pendaftaran->ujianPakets()->sync([]);
+            }
         }
 
-        $pendaftaran->update($validated);$pendaftaran->load(['pembayaran', 'jenjang']);
+        $pendaftaran->load(['pembayaran', 'jenjang', 'ujianPakets']);
 
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => true,
-                'message' => 'Data ujian diperbarui.',
+                'message' => 'Data tahapan ujian berhasil diperbarui.',
                 'data'    => $this->rowData($pendaftaran),
             ]);
         }
 
-        return back()->with('success', 'Data ujian diperbarui.');
+        return back()->with('success', 'Data tahapan ujian berhasil diperbarui.');
     }
 
     public function updateKelulusan(Request $request, Pendaftaran$pendaftaran): RedirectResponse|JsonResponse
@@ -415,7 +421,7 @@ class PendaftaranController extends Controller
 
     private function rowData(Pendaftaran $p): array
     {
-        $statusPembayaran =$p->pembayaran?->status ?? 'Belum Bayar';
+        $statusPembayaran = $p->pembayaran?->status ?? 'Belum Bayar';
 
         return [
             'id'                   => $p->id,
@@ -428,7 +434,7 @@ class PendaftaranController extends Controller
             'catatan_verifikasi'   => $p->catatan_verifikasi ?? '',
             'status_ujian'         => $p->status_ujian,
             'metode_ujian'         => $p->metode_ujian ?? 'link_eksternal',
-            'ujian_paket_id'       => $p->ujian_paket_id ? (string) $p->ujian_paket_id : '',
+            'ujian_paket_ids'      => $p->ujianPakets->pluck('id')->map(fn($id) => (string)$id)->toArray(),
             'tanggal_ujian'        => $p->tanggal_ujian?->format('Y-m-d') ?? '',
             'link_ujian'           => $p->link_ujian ?? '',
             'nilai_ujian'          => $p->nilai_ujian ?? '',
@@ -437,9 +443,9 @@ class PendaftaranController extends Controller
             'tanggal_daftar_ulang' => $p->tanggal_daftar_ulang?->format('Y-m-d') ?? '',
             'link_daftar_ulang'    => $p->link_daftar_ulang ?? '',
             'bisa_verifikasi'      => $statusPembayaran === 'Terverifikasi' ? '1' : '0',
-            'bisa_ujian'           =>$p->status_verifikasi === 'Terverifikasi' ? '1' : '0',
+            'bisa_ujian'           => $p->status_verifikasi === 'Terverifikasi' ? '1' : '0',
             'bisa_lulus'           => $p->status_ujian === 'Sudah Ujian' ? '1' : '0',
-            'bisa_daftar_ulang'    =>$p->status_kelulusan === 'Lulus' ? '1' : '0',
+            'bisa_daftar_ulang'    => $p->status_kelulusan === 'Lulus' ? '1' : '0',
         ];
     }
 }
