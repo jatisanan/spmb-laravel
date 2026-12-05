@@ -211,8 +211,12 @@
 
                 {{-- 5. URAIAN / ESSAY --}}
                 <template x-if="soalAktif.jenis === 'uraian'">
-                    <textarea x-model="soalAktif.jawaban_teks" @input.debounce.750ms="simpanUraian()" rows="6"
-                              class="w-full rounded-xl border border-[#d6dccf] p-4 text-sm focus:ring-2 focus:ring-[#0d4a36] focus:outline-none" placeholder="Tulis jawaban uraian di sini..."></textarea>
+                    <textarea x-model="soalAktif.jawaban_teks" 
+                              @input="queueSaveUraian(soalAktif.jawaban_id, soalAktif.jawaban_teks)" 
+                              @blur="simpanUraianLangsung(soalAktif.jawaban_id, soalAktif.jawaban_teks)"
+                              rows="6"
+                              class="w-full rounded-xl border border-[#d6dccf] p-4 text-sm focus:ring-2 focus:ring-[#0d4a36] focus:outline-none" 
+                              placeholder="Tulis jawaban uraian di sini..."></textarea>
                 </template>
             </div>
 
@@ -266,13 +270,17 @@
 
 <script>
 function cbtApp() {
+    const storageKey = 'cbt_active_index_{{ $sesi->id }}';
+    const savedIndex = localStorage.getItem(storageKey);
+
     return {
         soals: @json($soalList),
-        activeIndex: 0,
+        activeIndex: savedIndex !== null ? parseInt(savedIndex, 10) : 0,
         sisaDetik: {{ (int) $sisaDetik }},
         statusSimpan: 'saved',
         modalKonfirmasi: false,
         timerInterval: null,
+        uraianTimeouts: {}, // Penyimpanan jeda waktu aman per ID soal uraian
 
         get soalAktif() { return this.soals[this.activeIndex]; },
 
@@ -286,9 +294,35 @@ function cbtApp() {
 
         init() {
             if (window.lucide) lucide.createIcons();
+            
+            this.$watch('activeIndex', (newVal, oldVal) => {
+                const oldSoal = this.soals[oldVal];
+                if (oldSoal && oldSoal.jenis === 'uraian') {
+                    this.simpanUraianLangsung(oldSoal.jawaban_id, oldSoal.jawaban_teks);
+                }
+                localStorage.setItem(storageKey, newVal);
+            });
+
+            // PENGAMAN SAAT REFRESH / TUTUP TAB: Paksa simpan teks uraian aktif
+            window.addEventListener('beforeunload', () => {
+                if (this.soalAktif && this.soalAktif.jenis === 'uraian' && this.soalAktif.jawaban_teks) {
+                    const dataKirim = JSON.stringify({
+                        sesi_id: {{ $sesi->id }},
+                        jawaban_id: this.soalAktif.jawaban_id,
+                        jawaban_teks: this.soalAktif.jawaban_teks
+                    });
+                    // navigator.sendBeacon menjamin data terkirim meski halaman langsung direfresh
+                    navigator.sendBeacon('{{ route("student.cbt.simpan-jawaban") }}', new Blob([dataKirim], { type: 'application/json' }));
+                }
+            });
+
             this.timerInterval = setInterval(() => {
                 if (this.sisaDetik > 0) this.sisaDetik--;
-                else { clearInterval(this.timerInterval); this.submitFinal(true); }
+                else { 
+                    clearInterval(this.timerInterval); 
+                    localStorage.removeItem(storageKey); 
+                    this.submitFinal(true); 
+                }
             }, 1000);
         },
 
@@ -336,8 +370,20 @@ function cbtApp() {
             await this.simpan({ jawaban_id: this.soalAktif.jawaban_id, jawaban_dipilih: String(val) }); 
         },
 
-        async simpanUraian() { 
-            await this.simpan({ jawaban_id: this.soalAktif.jawaban_id, jawaban_teks: this.soalAktif.jawaban_teks }); 
+        // Fungsi Queue Uraian dengan ID Spesifik
+        queueSaveUraian(jawabanId, teks) {
+            this.statusSimpan = 'saving';
+            clearTimeout(this.uraianTimeouts[jawabanId]);
+            this.uraianTimeouts[jawabanId] = setTimeout(() => {
+                this.simpan({ jawaban_id: jawabanId, jawaban_teks: teks });
+            }, 600);
+        },
+
+        simpanUraianLangsung(jawabanId, teks) {
+            clearTimeout(this.uraianTimeouts[jawabanId]);
+            if (jawabanId) {
+                this.simpan({ jawaban_id: jawabanId, jawaban_teks: teks });
+            }
         },
 
         async toggleRagu() {
@@ -347,11 +393,18 @@ function cbtApp() {
 
         async simpan(payload) {
             this.statusSimpan = 'saving';
+            const dataKirim = {
+                sesi_id: {{ $sesi->id }},
+                ...payload
+            };
+
             try {
+                // Tambahkan keepalive: true agar aman saat halaman direfresh mendadak
                 const res = await fetch('{{ route("student.cbt.simpan-jawaban") }}', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(dataKirim),
+                    keepalive: true 
                 });
                 const data = await res.json();
                 this.statusSimpan = data.success ? 'saved' : 'error';
@@ -359,12 +412,20 @@ function cbtApp() {
         },
 
         async submitFinal(isAuto = false) {
+            // Pastikan jika sedang di soal uraian, simpan teks terakhir sebelum dikumpul
+            if (this.soalAktif && this.soalAktif.jenis === 'uraian') {
+                this.simpanUraianLangsung(this.soalAktif.jawaban_id, this.soalAktif.jawaban_teks);
+            }
+
             try {
                 const res = await fetch('{{ route("student.cbt.selesai") }}', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content }
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+                    body: JSON.stringify({ sesi_id: {{ $sesi->id }} })
                 });
                 const data = await res.json();
+                
+                localStorage.removeItem(storageKey);
                 window.location.href = data.redirect || '{{ route("student.dashboard") }}';
             } catch (e) { if (isAuto) window.location.reload(); }
         }
