@@ -42,18 +42,21 @@ class UjianPaketController extends Controller
         $paket = UjianPaket::create([
             'jenjang_id'     => $data['jenjang_id'],
             'judul'          => $data['judul'],
-            'kategori_ujian' => $data['kategori_ujian'],
+            'kategori_ujian' => $data['kategori_ujian'], // Simpan kategori ujian dengan benar
             'deskripsi'      => $data['deskripsi'] ?? null,
             'durasi_menit'   => $data['durasi_menit'],
-            'acak_soal'      => $request->boolean('acak_soal'),
-            'acak_opsi'      => $request->boolean('acak_opsi'),
-            'aktif'          => true,
+            'acak_soal'      => $request->has('acak_soal'),
+            'acak_opsi'      => $request->has('acak_opsi'),
+            'aktif'          => true, // Sesuaikan dengan kolom aktif/is_active di database Anda
         ]);
 
-        Log::info('PAKET BERHASIL DIBUAT DENGAN KATEGORI:', ['id' => $paket->id, 'kategori' => $paket->kategori_ujian]);
+        // Cek kategori ujian untuk menentukan arah redirect halaman kelola soal
+        if ($paket->kategori_ujian === 'uraian') {
+            return redirect()->route('admin.cbt.soal.uraian.index', $paket)
+                ->with('success', 'Paket ujian uraian berhasil dibuat. Silakan tambahkan butir soal.');
+        }
 
-        return redirect()
-            ->route('admin.cbt.soal.index', $paket)
+        return redirect()->route('admin.cbt.soal.index', $paket)
             ->with('success', 'Paket ujian berhasil dibuat. Silakan tambahkan butir soal.');
     }
 
@@ -106,6 +109,11 @@ class UjianPaketController extends Controller
                 $paket->load(['jenjang', 'soalsAngket' => fn($q) => $q->orderBy('urutan')->orderBy('id')]);
                 $paket->setRelation('soals', $paket->soalsAngket);
                 return view('admin.cbt.soal.angket', compact('paket', 'isSma'));
+
+            case 'uraian':
+                $paket->load(['jenjang', 'soalUraians' => fn($q) => $q->orderBy('urutan')->orderBy('id')]);
+                $paket->setRelation('soals', $paket->soalUraians);
+                return view('admin.cbt.soal.uraian', compact('paket', 'isSma'));
             
             case 'pilihan_ganda':
             default:

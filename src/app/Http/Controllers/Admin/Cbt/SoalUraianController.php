@@ -28,7 +28,7 @@ class SoalUraianController extends Controller
         return back()->with('success', 'Soal uraian berhasil ditambahkan.');
     }
 
-    public function update(Request $request, UjianSoalUraian $soalUraian)
+    public function update(Request $request, UjianPaket $paket, UjianSoalUraian $soalUraian)
     {
         $validated = $request->validate([
             'pertanyaan' => ['required', 'string'],
@@ -41,7 +41,7 @@ class SoalUraianController extends Controller
         return back()->with('success', 'Soal uraian berhasil diperbarui.');
     }
 
-    public function destroy(UjianSoalUraian $soalUraian)
+    public function destroy(UjianPaket $paket, UjianSoalUraian $soalUraian)
     {
         $soalUraian->delete();
 
