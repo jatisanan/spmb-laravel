@@ -10,9 +10,9 @@ use Illuminate\Support\Facades\Storage;
 
 class SoalBenarSalahController extends Controller
 {
-    public function store(Request $request, UjianPaket $paket)
+    public function store(Request $request, UjianPaket$paket)
     {
-        $data = $request->validate([
+        $data =$request->validate([
             'pertanyaan'    => 'required|string',
             'gambar'        => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'kunci_jawaban' => 'required|in:B,S,BENAR,SALAH',
@@ -20,15 +20,17 @@ class SoalBenarSalahController extends Controller
 
         $pathGambar = null;
         if ($request->hasFile('gambar')) {
-            $pathGambar = $request->file('gambar')->store('cbt/soal_bs', 'public');
+            $pathGambar =$request->file('gambar')->store('cbt/soal_bs', 'public');
         }
 
-        $kunci = in_array(strtoupper($data['kunci_jawaban']), ['B', 'BENAR']) ? 'BENAR' : 'SALAH';
+        // Konversi aman ke string BENAR atau SALAH
+        $inputKunci = strtoupper(trim($data['kunci_jawaban']));
+        $kunci = in_array($inputKunci, ['B', 'BENAR']) ? 'BENAR' : 'SALAH';
 
         $nextUrutan = ($paket->soalsBenarSalah()->max('urutan') ?? 0) + 1;
 
         $paket->soalsBenarSalah()->create([
-            'pernyataan'    => $data['pertanyaan'], // <-- Gunakan 'pernyataan' sesuai kolom database
+            'pernyataan'    => $data['pertanyaan'],
             'gambar'        => $pathGambar,
             'kunci_jawaban' => $kunci,
             'bobot_nilai'   => 1,
@@ -38,30 +40,30 @@ class SoalBenarSalahController extends Controller
         return back()->with('success', "Soal Benar/Salah nomor {$nextUrutan} berhasil ditambahkan.");
     }
 
-    public function update(Request $request, UjianSoalBenarSalah $soal)
+    public function update(Request $request, UjianSoalBenarSalah$soal)
     {
-        $data = $request->validate([
+        $data =$request->validate([
             'pertanyaan'    => 'required|string',
             'gambar'        => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'hapus_gambar'  => 'nullable|boolean',
             'kunci_jawaban' => 'required|in:B,S,BENAR,SALAH',
         ]);
 
-        if ($request->boolean('hapus_gambar') && $soal->gambar) {
-            Storage::disk('public')->delete($soal->gambar);
-            $soal->gambar = null;
+        if ($request->boolean('hapus_gambar') &&$soal->gambar) {
+            Storage::disk('public')->delete($soal->gambar);$soal->gambar = null;
         }
         if ($request->hasFile('gambar')) {
             if ($soal->gambar) {
                 Storage::disk('public')->delete($soal->gambar);
             }
-            $soal->gambar = $request->file('gambar')->store('cbt/soal_bs', 'public');
+            $soal->gambar =$request->file('gambar')->store('cbt/soal_bs', 'public');
         }
 
-        $kunci = in_array(strtoupper($data['kunci_jawaban']), ['B', 'BENAR']) ? 'BENAR' : 'SALAH';
+        $inputKunci = strtoupper(trim($data['kunci_jawaban']));
+        $kunci = in_array($inputKunci, ['B', 'BENAR']) ? 'BENAR' : 'SALAH';
 
         $soal->update([
-            'pernyataan'    => $data['pertanyaan'], // <-- Gunakan 'pernyataan' sesuai kolom database
+            'pernyataan'    => $data['pertanyaan'],
             'gambar'        => $soal->gambar,
             'kunci_jawaban' => $kunci,
             'bobot_nilai'   => 1,

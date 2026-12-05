@@ -11,6 +11,14 @@
     editSoal: {},
     bukaEditSoal(soal, url) {
         this.editSoal = Object.assign({}, soal);
+        // Pastikan properti pertanyaan terbaca dari kolom pernyataan database
+        if (!this.editSoal.pertanyaan && this.editSoal.pernyataan) {
+            this.editSoal.pertanyaan = this.editSoal.pernyataan;
+        }
+        // Pastikan kunci_jawaban bernilai BENAR atau SALAH untuk select modal
+        if (this.editSoal.kunci_jawaban === 'B') this.editSoal.kunci_jawaban = 'BENAR';
+        if (this.editSoal.kunci_jawaban === 'S') this.editSoal.kunci_jawaban = 'SALAH';
+
         this.editUrl = url;
         this.modalEditSoal = true;
     }
@@ -67,8 +75,8 @@
                     <label class="block text-xs font-bold text-[#315440] mb-1">Kunci Jawaban *</label>
                     <select name="kunci_jawaban" required class="field-control text-sm font-bold">
                         <option value="">-- Pilih Kunci --</option>
-                        <option value="B" {{ old('kunci_jawaban') === 'B' ? 'selected' : '' }}>Benar</option>
-                        <option value="S" {{ old('kunci_jawaban') === 'S' ? 'selected' : '' }}>Salah</option>
+                        <option value="BENAR" {{ old('kunci_jawaban') === 'BENAR' ? 'selected' : '' }}>Benar</option>
+                        <option value="SALAH" {{ old('kunci_jawaban') === 'SALAH' ? 'selected' : '' }}>Salah</option>
                     </select>
                     <span class="text-[11px] text-[#617064] mt-1 block">Jawaban benar bernilai 1 poin, salah 0 poin.</span>
                 </div>
@@ -90,24 +98,27 @@
                 </div>
             @else
                 @foreach ($paket->soals as $idx => $soal)
+                    @php
+                        $isBenar = in_array(strtoupper($soal->kunci_jawaban), ['B', 'BENAR']);
+                    @endphp
                     <div class="rounded-2xl border border-[#dce6d3] bg-white p-5 shadow-sm">
                         <div class="flex items-start justify-between gap-3 border-b border-[#edf0e9] pb-3 mb-3">
                             <div class="flex items-center gap-2">
                                 <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0d4a36] text-xs font-bold text-white">
                                     {{ $idx + 1 }}
                                 </span>
-                                <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold {{ $soal->kunci_jawaban === 'B' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800' }}">
-                                    Kunci: {{ $soal->kunci_jawaban === 'B' ? 'Benar' : 'Salah' }}
+                                <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold {{ $isBenar ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800' }}">
+                                    Kunci: {{ $isBenar ? 'Benar' : 'Salah' }}
                                 </span>
                             </div>
 
                             <div class="flex items-center gap-1.5">
                                 <button type="button"
-                                        @click='bukaEditSoal(@json($soal), "{{ route('admin.cbt.soal.update', $soal) }}")'
+                                        @click='bukaEditSoal(@json($soal), "{{ route('admin.cbt.soal.benar-salah.update', $soal) }}")'
                                         class="rounded-lg border border-[#d6dccf] px-2.5 py-1 text-xs font-semibold text-[#365143] hover:bg-[#f4f8ee]">
                                     Edit
                                 </button>
-                                <form method="POST" action="{{ route('admin.cbt.soal.destroy', $soal) }}"
+                                <form method="POST" action="{{ route('admin.cbt.soal.benar-salah.destroy', $soal) }}"
                                       onsubmit="return confirm('Hapus pernyataan nomor {{ $idx + 1 }}?')">
                                     @csrf
                                     @method('DELETE')
@@ -118,7 +129,7 @@
                             </div>
                         </div>
 
-                        <div class="text-sm text-[#193128] whitespace-pre-line leading-relaxed mb-3">{{ $soal->pertanyaan }}</div>
+                        <div class="text-sm text-[#193128] whitespace-pre-line leading-relaxed mb-3">{{ $soal->pernyataan ?? $soal->pertanyaan }}</div>
 
                         @if ($soal->gambar)
                             <div class="mb-3">
@@ -163,8 +174,8 @@
                     <div>
                         <label class="block text-xs font-bold text-[#315440] mb-1">Kunci Jawaban *</label>
                         <select name="kunci_jawaban" x-model="editSoal.kunci_jawaban" required class="field-control text-sm font-bold">
-                            <option value="B">Benar</option>
-                            <option value="S">Salah</option>
+                            <option value="BENAR">Benar</option>
+                            <option value="SALAH">Salah</option>
                         </select>
                     </div>
 

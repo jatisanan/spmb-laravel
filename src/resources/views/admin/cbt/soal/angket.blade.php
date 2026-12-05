@@ -9,6 +9,7 @@
     modalEditSoal: false,
     editUrl: '',
     editSoal: {},
+    globalSkala: '{{ $paket->soals->first()->bobot_nilai ?? 4 }}',
     bukaEditSoal(soal, url) {
         this.editSoal = Object.assign({}, soal);
         this.editUrl = url;
@@ -35,19 +36,79 @@
         </div>
     @endif
 
+    {{-- CARD INFORMASI & DROPDOWN SKALA GLOBAL PAKET --}}
+    <div class="rounded-2xl border border-purple-200 bg-purple-50/60 p-4 flex flex-wrap items-center justify-between gap-4">
+        <div class="space-y-0.5">
+            <h3 class="text-xs font-bold text-purple-900 uppercase tracking-wider">Model Skala Penilaian Paket Ini</h3>
+            <p class="text-xs text-purple-700">Pilih skala standar, lalu klik tombol terapkan agar seluruh butir soal langsung menyesuaikan.</p>
+        </div>
+        
+        <form method="POST" action="{{ route('admin.cbt.soal.angket.skala-global', $paket) }}" class="flex items-center gap-2">
+            @csrf
+            <select name="bobot_nilai" x-model="globalSkala" class="rounded-xl border border-purple-300 bg-white px-3 py-1.5 text-xs font-bold text-purple-900 focus:ring-2 focus:ring-purple-400">
+                <option value="4" {{ ($paket->soals->first()->bobot_nilai ?? 4) == 4 ? 'selected' : '' }}>Skala Likert (1 - 4)</option>
+                <option value="5" {{ ($paket->soals->first()->bobot_nilai ?? 4) == 5 ? 'selected' : '' }}>Skala Likert (1 - 5)</option>
+            </select>
+            <button type="submit" class="rounded-xl bg-purple-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-purple-800 transition">
+                Terapkan ke Semua Soal
+            </button>
+        </form>
+    </div>
+
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {{-- FORM TAMBAH ANGKET --}}
-        <div class="lg:col-span-5 rounded-2xl border border-[#dce6d3] bg-white p-5 shadow-sm lg:sticky lg:top-24" x-data="{ skala: '4' }">
+        <div class="lg:col-span-5 rounded-2xl border border-[#dce6d3] bg-white p-5 shadow-sm lg:sticky lg:top-24" x-data="{ formSifat: 'positif' }">
             <div class="border-b border-[#edf0e9] pb-3 mb-4 flex items-center justify-between">
                 <h2 class="display-font text-base font-bold text-[#0d4a36]">Tambah Pernyataan Angket</h2>
-                <span class="rounded-full bg-purple-100 px-2.5 py-0.5 text-[11px] font-bold text-purple-800">Skala Sikap</span>
+                <span class="rounded-full bg-purple-100 px-2.5 py-0.5 text-[11px] font-bold text-purple-800">Skala Otomatis Seragam</span>
             </div>
 
             <form method="POST" action="{{ route('admin.cbt.soal.angket.store', $paket) }}" enctype="multipart/form-data" class="space-y-3.5">
                 @csrf
+                <input type="hidden" name="bobot_nilai" x-model="globalSkala">
+
                 <div>
                     <label class="block text-xs font-bold text-[#315440] mb-1">Pernyataan / Indikator Sikap *</label>
-                    <textarea name="pertanyaan" rows="3" required placeholder="Contoh: Saya memiliki motivasi tinggi untuk belajar membaca Al-Qur'an..." class="field-control text-sm">{{ old('pertanyaan') }}</textarea>
+                    <textarea name="pertanyaan" rows="3" required placeholder="Contoh: Saya memiliki motivasi tinggi untuk belajar..." class="field-control text-sm">{{ old('pertanyaan') }}</textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-[#315440] mb-1">Sifat Pernyataan *</label>
+                    <select name="sifat" x-model="formSifat" class="field-control text-sm font-bold">
+                        <option value="positif">Positif (Favorable)</option>
+                        <option value="negatif">Negatif (Unfavorable / Dibalik)</option>
+                    </select>
+
+                    {{-- Catatan / Penjelasan Dinamis & Sangat Lengkap --}}
+                    <div class="mt-2 rounded-xl border border-[#e6ede0] bg-[#fafcf8] p-2.5 text-[11px] space-y-1.5 text-[#365143]">
+                        {{-- Keterangan untuk Positif --}}
+                        <div x-show="formSifat === 'positif'" class="space-y-1">
+                            <p class="font-bold text-emerald-800 flex items-center gap-1">
+                                <i data-lucide="check-circle-2" class="h-3.5 w-3.5"></i> Mode Positif (Searah)
+                            </p>
+                            <p class="text-[#617064]">Skor diberikan secara langsung sesuai pilihan responden:</p>
+                            <p class="font-semibold text-[#0d4a36]" x-show="globalSkala == '4'">
+                                Sangat Setuju = 4 • Setuju = 3 • Tidak Setuju = 2 • Sangat Tidak Setuju = 1
+                            </p>
+                            <p class="font-semibold text-[#0d4a36]" x-show="globalSkala == '5'" x-cloak>
+                                Sangat Setuju = 5 • Setuju = 4 • Netral = 3 • Tidak Setuju = 2 • Sangat Tidak Setuju = 1
+                            </p>
+                        </div>
+
+                        {{-- Keterangan untuk Negatif --}}
+                        <div x-show="formSifat === 'negatif'" class="space-y-1" x-cloak>
+                            <p class="font-bold text-amber-800 flex items-center gap-1">
+                                <i data-lucide="alert-circle" class="h-3.5 w-3.5"></i> Mode Negatif (Dibalik / Unfavorable)
+                            </p>
+                            <p class="text-[#617064]">Bobot skor dibalik otomatis oleh sistem (mendukung sikap kontra):</p>
+                            <p class="font-semibold text-amber-900" x-show="globalSkala == '4'">
+                                Sangat Setuju = 1 • Setuju = 2 • Tidak Setuju = 3 • Sangat Tidak Setuju = 4
+                            </p>
+                            <p class="font-semibold text-amber-900" x-show="globalSkala == '5'" x-cloak>
+                                Sangat Setuju = 1 • Setuju = 2 • Netral = 3 • Tidak Setuju = 4 • Sangat Tidak Setuju = 5
+                            </p>
+                        </div>
+                    </div>
                 </div>
 
                 <div>
@@ -55,28 +116,8 @@
                     <input type="file" name="gambar" accept="image/*" class="block w-full text-xs text-[#365143] file:mr-3 file:rounded-lg file:border-0 file:bg-[#eef5e9] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-[#0d4a36] hover:file:bg-[#dce6d3]">
                 </div>
 
-                <div>
-                    <label class="block text-xs font-bold text-[#315440] mb-1">Model Skala Penilaian</label>
-                    <select name="bobot_nilai" x-model="skala" class="field-control text-sm font-bold">
-                        <option value="4">Skala 4 (Sangat Setuju s.d Tidak Setuju)</option>
-                        <option value="5">Skala 5 (Sangat Setuju s.d Sangat Tidak Setuju)</option>
-                    </select>
-                    <p class="text-[11px] text-[#617064] mt-1">Menentukan rentang skor pilihan respons peserta.</p>
-                </div>
-
-                {{-- PRATINJAU DINAMIS BERDASARKAN SKALA YANG DIPILIH --}}
-                <div class="rounded-xl border border-purple-100 bg-purple-50/50 p-3 text-xs text-purple-900 space-y-1">
-                    <p class="font-bold">Pratinjau Opsi Respons Siswa:</p>
-                    <p class="text-[11px] text-purple-700" x-show="skala === '4'">
-                        1. Sangat Tidak Setuju • 2. Tidak Setuju • 3. Setuju • 4. Sangat Setuju
-                    </p>
-                    <p class="text-[11px] text-purple-700" x-show="skala === '5'" x-cloak>
-                        1. Sangat Tidak Setuju • 2. Tidak Setuju • 3. Netral • 4. Setuju • 5. Sangat Setuju
-                    </p>
-                </div>
-
                 <button type="submit" class="w-full rounded-xl bg-[#0d4a36] py-2.5 text-sm font-bold text-white hover:bg-[#073528] transition flex items-center justify-center gap-2">
-                    <i data-lucide="plus" class="h-4 w-4 text-[#d8ae45]"></i> Simpan Pernyataan Angket
+                    <i data-lucide="plus" class="h-4 w-4 text-[#d8ae45]"></i> Simpan Pernyataan
                 </button>
             </form>
         </div>
@@ -93,20 +134,23 @@
                 @foreach ($paket->soals as $idx => $soal)
                     <div class="rounded-2xl border border-[#dce6d3] bg-white p-5 shadow-sm space-y-3">
                         <div class="flex items-start justify-between gap-3 border-b border-[#edf0e9] pb-3">
-                            <div class="flex items-center gap-2">
+                            <div class="flex items-center gap-2 flex-wrap">
                                 <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0d4a36] text-xs font-bold text-white">{{ $idx + 1 }}</span>
                                 <span class="rounded-full bg-purple-100 px-2.5 py-0.5 text-[11px] font-bold text-purple-800">
                                     Skala Likert (1 - {{ $soal->bobot_nilai ?? 4 }})
+                                </span>
+                                <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold {{ ($soal->sifat ?? 'positif') === 'positif' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' }}">
+                                    {{ ($soal->sifat ?? 'positif') === 'positif' ? 'Positif (Favorable)' : 'Negatif (Unfavorable)' }}
                                 </span>
                             </div>
 
                             <div class="flex items-center gap-1.5">
                                 <button type="button"
-                                        @click='bukaEditSoal(@json($soal), "{{ route('admin.cbt.soal.update', $soal) }}")'
+                                        @click='bukaEditSoal(@json($soal), "{{ route('admin.cbt.soal.angket.update', $soal) }}")'
                                         class="rounded-lg border border-[#d6dccf] px-2.5 py-1 text-xs font-semibold text-[#365143] hover:bg-[#f4f8ee]">
                                     Edit
                                 </button>
-                                <form method="POST" action="{{ route('admin.cbt.soal.destroy', $soal) }}" onsubmit="return confirm('Hapus pernyataan ini?')">
+                                <form method="POST" action="{{ route('admin.cbt.soal.angket.destroy', $soal) }}" onsubmit="return confirm('Hapus pernyataan ini?')">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="rounded-lg border border-[#f2c1ae] px-2.5 py-1 text-xs font-semibold text-[#963d21] hover:bg-[#fff0ea]">Hapus</button>
                                 </form>
@@ -121,19 +165,19 @@
                             </div>
                         @endif
 
-                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs pt-1">
-                            <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]">
-                                <span class="block font-bold text-[#0d4a36]">Skor 1</span> Sangat Tidak Setuju
-                            </div>
-                            <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]">
-                                <span class="block font-bold text-[#0d4a36]">Skor 2</span> Tidak Setuju
-                            </div>
-                            <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]">
-                                <span class="block font-bold text-[#0d4a36]">Skor 3</span> Setuju
-                            </div>
-                            <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]">
-                                <span class="block font-bold text-[#0d4a36]">Skor 4</span> Sangat Setuju
-                            </div>
+                        <div class="grid grid-cols-2 {{ $soal->bobot_nilai == 5 ? 'sm:grid-cols-5' : 'sm:grid-cols-4' }} gap-2 text-xs pt-1">
+                            @if($soal->bobot_nilai == 5)
+                                <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]"><span class="block font-bold text-[#0d4a36]">Skor 1</span> Sangat Tidak Setuju</div>
+                                <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]"><span class="block font-bold text-[#0d4a36]">Skor 2</span> Tidak Setuju</div>
+                                <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]"><span class="block font-bold text-[#0d4a36]">Skor 3</span> Netral</div>
+                                <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]"><span class="block font-bold text-[#0d4a36]">Skor 4</span> Setuju</div>
+                                <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]"><span class="block font-bold text-[#0d4a36]">Skor 5</span> Sangat Setuju</div>
+                            @else
+                                <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]"><span class="block font-bold text-[#0d4a36]">Skor 1</span> Sangat Tidak Setuju</div>
+                                <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]"><span class="block font-bold text-[#0d4a36]">Skor 2</span> Tidak Setuju</div>
+                                <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]"><span class="block font-bold text-[#0d4a36]">Skor 3</span> Setuju</div>
+                                <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]"><span class="block font-bold text-[#0d4a36]">Skor 4</span> Sangat Setuju</div>
+                            @endif
                         </div>
                     </div>
                 @endforeach
@@ -160,6 +204,15 @@
                     </div>
 
                     <div>
+                        <label class="block text-xs font-bold text-[#315440] mb-1">Sifat Pernyataan *</label>
+                        <select name="sifat" x-model="editSoal.sifat" class="field-control text-sm font-bold">
+                            <option value="positif">Positif (Favorable)</option>
+                            <option value="negatif">Negatif (Unfavorable / Dibalik)</option>
+                        </select>
+                        <p class="text-[11px] text-[#617064] mt-1">Pernyataan negatif secara otomatis akan membalik bobot skor penilaian peserta.</p>
+                    </div>
+
+                    <div>
                         <label class="block text-xs font-bold text-[#315440] mb-1">Ganti Gambar Pendukung (Opsional)</label>
                         <input type="file" name="gambar" accept="image/*" class="block w-full text-xs text-[#365143]">
                         <template x-if="editSoal.gambar">
@@ -170,13 +223,7 @@
                         </template>
                     </div>
 
-                    <div>
-                        <label class="block text-xs font-bold text-[#315440] mb-1">Model Skala Penilaian</label>
-                        <select name="bobot_nilai" x-model="editSoal.bobot_nilai" class="field-control text-sm font-bold">
-                            <option value="4">Skala 4 (Sangat Setuju s.d Tidak Setuju)</option>
-                            <option value="5">Skala 5 (Sangat Setuju s.d Sangat Tidak Setuju)</option>
-                        </select>
-                    </div>
+                    <input type="hidden" name="bobot_nilai" x-model="globalSkala">
 
                     <div class="flex justify-end gap-2 pt-3 border-t border-[#edf0e9]">
                         <button type="button" @click="modalEditSoal = false" class="rounded-lg border border-[#d6dccf] px-4 py-2 text-xs font-bold text-[#365143]">Batal</button>

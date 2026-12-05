@@ -15,7 +15,9 @@ class UjianSoalAngket extends Model
     protected $fillable = [
         'ujian_paket_id',
         'pertanyaan',
-        'skala_tipe',
+        'gambar',
+        'bobot_nilai',
+        'sifat',
         'urutan',
     ];
 

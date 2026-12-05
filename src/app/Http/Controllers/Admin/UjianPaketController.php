@@ -94,19 +94,16 @@ class UjianPaketController extends Controller
         switch ($paket->kategori_ujian) {
             case 'pg_kompleks':
                 $paket->load(['jenjang', 'soalsPgKompleks' => fn($q) => $q->orderBy('urutan')->orderBy('id')]);
-                // Alias agar di view tetap bisa menggunakan $paket->soals
                 $paket->setRelation('soals', $paket->soalsPgKompleks);
-                return view('admin.cbt.soal.pg_kompleks', compact('paket', 'isSma'));
+                return view('admin.cbt.soal.pg_kompleks', compact('paket', 'isSma', 'opsiList'));
             
             case 'benar_salah':
                 $paket->load(['jenjang', 'soalsBenarSalah' => fn($q) => $q->orderBy('urutan')->orderBy('id')]);
-                // Alias agar di view tetap bisa menggunakan $paket->soals
                 $paket->setRelation('soals', $paket->soalsBenarSalah);
                 return view('admin.cbt.soal.benar_salah', compact('paket', 'isSma'));
             
             case 'angket':
                 $paket->load(['jenjang', 'soalsAngket' => fn($q) => $q->orderBy('urutan')->orderBy('id')]);
-                // Alias agar di view tetap bisa menggunakan $paket->soals
                 $paket->setRelation('soals', $paket->soalsAngket);
                 return view('admin.cbt.soal.angket', compact('paket', 'isSma'));
             

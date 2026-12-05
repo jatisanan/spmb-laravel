@@ -16,6 +16,7 @@ class SoalAngketController extends Controller
             'pertanyaan'  => 'required|string',
             'gambar'      => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'bobot_nilai' => 'required|in:4,5',
+            'sifat'       => 'required|in:positif,negatif', // <-- Validasi sifat wajib ada
         ]);
 
         $pathGambar = null;
@@ -29,6 +30,7 @@ class SoalAngketController extends Controller
             'pertanyaan'  => $data['pertanyaan'],
             'gambar'      => $pathGambar,
             'bobot_nilai' => $data['bobot_nilai'],
+            'sifat'       => $data['sifat'], // <-- Simpan ke database
             'urutan'      => $nextUrutan,
         ]);
 
@@ -42,12 +44,14 @@ class SoalAngketController extends Controller
             'gambar'       => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'hapus_gambar' => 'nullable|boolean',
             'bobot_nilai'  => 'required|in:4,5',
+            'sifat'        => 'required|in:positif,negatif', // <-- Validasi sifat wajib ada
         ]);
 
         if ($request->boolean('hapus_gambar') && $soal->gambar) {
             Storage::disk('public')->delete($soal->gambar);
             $soal->gambar = null;
         }
+        
         if ($request->hasFile('gambar')) {
             if ($soal->gambar) {
                 Storage::disk('public')->delete($soal->gambar);
@@ -59,6 +63,7 @@ class SoalAngketController extends Controller
             'pertanyaan'  => $data['pertanyaan'],
             'gambar'      => $soal->gambar,
             'bobot_nilai' => $data['bobot_nilai'],
+            'sifat'       => $data['sifat'], // <-- Perbarui ke database
         ]);
 
         return back()->with('success', 'Pernyataan Angket berhasil diperbarui.');
@@ -72,5 +77,18 @@ class SoalAngketController extends Controller
         $soal->delete();
 
         return back()->with('success', 'Pernyataan Angket berhasil dihapus.');
+    }
+
+    public function updateSkalaGlobal(Request $request, UjianPaket $paket)
+    {
+        $data = $request->validate([
+            'bobot_nilai' => 'required|in:4,5',
+        ]);
+
+        $paket->soalsAngket()->update([
+            'bobot_nilai' => $data['bobot_nilai']
+        ]);
+
+        return back()->with('success', 'Skala penilaian berhasil diseragamkan untuk semua butir soal.');
     }
 }

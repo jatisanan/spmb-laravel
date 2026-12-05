@@ -120,10 +120,21 @@ Route::middleware(['auth', 'admin'])
         Route::patch('/cbt/soal/{soal}', [\App\Http\Controllers\Admin\Cbt\SoalPilihanGandaController::class, 'update'])->name('cbt.soal.update');
         Route::delete('/cbt/soal/{soal}', [\App\Http\Controllers\Admin\Cbt\SoalPilihanGandaController::class, 'destroy'])->name('cbt.soal.destroy');
 
-        // ---------- TAMBAHKAN RUTE KHUSUS UNTUK BENAR-SALAH, PG KOMPLEKS, & ANGKET DI SINI ----------
+        // ---------- Manajemen Soal (Benar / Salah) ----------
         Route::post('/cbt/paket/{paket}/soal/benar-salah', [\App\Http\Controllers\Admin\Cbt\SoalBenarSalahController::class, 'store'])->name('cbt.soal.benar-salah.store');
+        Route::patch('/cbt/soal/benar-salah/{soal}', [\App\Http\Controllers\Admin\Cbt\SoalBenarSalahController::class, 'update'])->name('cbt.soal.benar-salah.update');
+        Route::delete('/cbt/soal/benar-salah/{soal}', [\App\Http\Controllers\Admin\Cbt\SoalBenarSalahController::class, 'destroy'])->name('cbt.soal.benar-salah.destroy');
+
+        // ---------- Manajemen Soal (PG Kompleks) ----------
         Route::post('/cbt/paket/{paket}/soal/pg-kompleks', [\App\Http\Controllers\Admin\Cbt\SoalPgKompleksController::class, 'store'])->name('cbt.soal.pg-kompleks.store');
+        Route::patch('/cbt/soal/pg-kompleks/{soal}', [\App\Http\Controllers\Admin\Cbt\SoalPgKompleksController::class, 'update'])->name('cbt.soal.pg-kompleks.update');
+        Route::delete('/cbt/soal/pg-kompleks/{soal}', [\App\Http\Controllers\Admin\Cbt\SoalPgKompleksController::class, 'destroy'])->name('cbt.soal.pg-kompleks.destroy');
+
+        // ---------- Manajemen Soal (Angket) ----------
         Route::post('/cbt/paket/{paket}/soal/angket', [\App\Http\Controllers\Admin\Cbt\SoalAngketController::class, 'store'])->name('cbt.soal.angket.store');
+        Route::patch('/cbt/soal/angket/{soal}', [\App\Http\Controllers\Admin\Cbt\SoalAngketController::class, 'update'])->name('cbt.soal.angket.update');
+        Route::delete('/cbt/soal/angket/{soal}', [\App\Http\Controllers\Admin\Cbt\SoalAngketController::class, 'destroy'])->name('cbt.soal.angket.destroy');
+        Route::post('/cbt/paket/{paket}/angket/skala-global', [\App\Http\Controllers\Admin\Cbt\SoalAngketController::class, 'updateSkalaGlobal'])->name('cbt.soal.angket.skala-global');
 
         // ---------- Live Monitor Ujian CBT ----------
         Route::get('/cbt/monitor', [\App\Http\Controllers\Admin\UjianHasilController::class, 'monitor'])->name('cbt.monitor');
