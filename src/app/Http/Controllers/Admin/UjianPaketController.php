@@ -18,9 +18,23 @@ class UjianPaketController extends Controller
         $jenjangs = Jenjang::where('aktif', true)
             ->orderBy('urutan')
             ->with(['ujianPakets' => function ($q) {
-                $q->withCount('soals')->orderByDesc('created_at');
+                // Muat count dari seluruh jenis relasi soal agar tidak 0
+                $q->withCount(['soals', 'soalsPgKompleks', 'soalsBenarSalah', 'soalsAngket', 'soalUraians'])
+                  ->orderByDesc('created_at');
             }])
             ->get();
+
+        // Transformasi untuk menjumlahkan total seluruh jenis soal pada setiap paket
+        foreach ($jenjangs as $jenjang) {
+            foreach ($jenjang->ujianPakets as $paket) {
+                $paket->soals_count = 
+                    ($paket->soals_count ?? 0) + 
+                    ($paket->soals_pg_kompleks_count ?? 0) + 
+                    ($paket->soals_benar_salah_count ?? 0) + 
+                    ($paket->soals_angket_count ?? 0) + 
+                    ($paket->soal_uraians_count ?? 0);
+            }
+        }
 
         return view('admin.cbt.index', compact('jenjangs'));
     }

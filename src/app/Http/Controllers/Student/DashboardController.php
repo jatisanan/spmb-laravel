@@ -15,8 +15,14 @@ class DashboardController extends Controller
         $user = auth()->user();
 
         $pendaftaran = $user->pendaftaran()
-            ->with(['jenjang', 'gelombang', 'pembayaran', 'berkas', 'ujianPaket', 'ujianSesi'])
+            ->with(['jenjang', 'gelombang', 'pembayaran', 'berkas', 'ujianPakets', 'ujianSesis'])
             ->first();
+
+        // Pastikan jika metode ujian belum diisi, otomatis diset ke cbt_internal agar tombol aktif
+        if ($pendaftaran && $pendaftaran->status_ujian === 'Ujian Dibuka' && $pendaftaran->metode_ujian !== 'cbt_internal') {
+            $pendaftaran->update(['metode_ujian' => 'cbt_internal']);
+            $pendaftaran->refresh();
+        }
 
         $pengumuman = Pengumuman::published()
             ->whereIn('target', ['semua', 'student'])

@@ -19,7 +19,7 @@
                 </div>
                 <div>
                     <p class="text-[11px] font-bold uppercase tracking-[.14em] text-[#e9d28b]">Ujian Seleksi Masuk (CBT Multi-Tahap)</p>
-                    <h1 class="display-font text-xl sm:text-2xl font-bold">Gelombang: {{ $gelombang->nama }}</h1>
+                    <h1 class="display-font text-xl sm:text-2xl font-bold">Gelombang: {{ $gelombang->nama ?? 'Mandiri' }}</h1>
                 </div>
             </div>
         </div>
@@ -47,7 +47,7 @@
 
                 <div class="rounded-xl bg-[#f8faf5] border border-[#e1e9da] p-3.5">
                     <p class="text-[10px] font-bold uppercase tracking-wider text-[#617064]">Jenjang Pilihan</p>
-                    <p class="text-sm font-bold text-[#0d4a36] mt-0.5">{{ $pendaftaran->jenjang->nama }}</p>
+                    <p class="text-sm font-bold text-[#0d4a36] mt-0.5">{{ $pendaftaran->jenjang->nama ?? '-' }}</p>
                     <p class="text-xs text-[#617064]">Selesaikan tahapan ujian secara berurutan.</p>
                 </div>
             </div>
@@ -72,10 +72,17 @@
                 <div class="space-y-3">
                     @foreach ($daftarTahap as $item)
                         @php
-                            $gp = $item['gelombang_paket'];
+                            $tahapKe = $item['tahap_ke'];
                             $paket = $item['paket'];
                             $sesi = $item['sesi'];
                             $status = $item['status'];
+
+                            // Hitung total seluruh soal dari berbagai relasi kategori
+                            $totalSoal = ($paket->soals?->count() ?? 0)
+                                       + ($paket->soalsPgKompleks?->count() ?? 0)
+                                       + ($paket->soalsBenarSalah?->count() ?? 0)
+                                       + ($paket->soalsAngket?->count() ?? 0)
+                                       + ($paket->soalUraians?->count() ?? 0);
                         @endphp
 
                         <div class="rounded-xl border p-4 transition
@@ -92,14 +99,14 @@
                                             @elseif($status === 'sedang_ujian') bg-amber-100 text-amber-800
                                             @elseif($status === 'tersedia') bg-[#0d4a36] text-white
                                             @else bg-gray-200 text-gray-700 @endif">
-                                            Tahap {{ $gp->tahap_ke }}
+                                            Tahap {{ $tahapKe }}
                                         </span>
                                         <h4 class="text-base font-bold text-[#0d4a36]">{{ $paket->judul }}</h4>
                                     </div>
                                     <p class="text-xs text-[#617064] mt-1">
-                                        {{ $paket->soals->count() }} Soal • Durasi {{ $paket->durasi_menit }} Menit
+                                        {{ $totalSoal }} Soal • Durasi {{ $paket->durasi_menit }} Menit
                                         @if($paket->deskripsi)
-                                            • <span class="italic">{{ Str::limit($paket->deskripsi, 60) }}</span>
+                                            - <span class="italic">{{ Str::limit($paket->deskripsi, 60) }}</span>
                                         @endif
                                     </p>
                                 </div>
@@ -122,7 +129,7 @@
                                             @csrf
                                             <input type="hidden" name="ujian_paket_id" value="{{ $paket->id }}">
                                             <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-[#0d4a36] px-4 py-2 text-xs font-bold text-white hover:bg-[#176346] transition shadow">
-                                                <i data-lucide="play" class="h-4 w-4 text-[#d8ae45]"></i> Mulai Tahap {{ $gp->tahap_ke }}
+                                                <i data-lucide="play" class="h-4 w-4 text-[#d8ae45]"></i> Mulai Tahap {{ $tahapKe }}
                                             </button>
                                         </form>
                                     @else

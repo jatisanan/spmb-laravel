@@ -90,6 +90,12 @@ class Pendaftaran extends Model
         return $this->hasOne(UjianSesi::class)->latestOfMany();
     }
 
+    // Relasi ke Sesi Ujian CBT
+    public function ujianSesis()
+    {
+        return $this->hasMany(UjianSesi::class, 'pendaftaran_id');
+    }
+    
     public static function generateNomor(string $kodeJenjang): string
     {
         $tahun = date('Y');

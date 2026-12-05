@@ -53,19 +53,28 @@ class PendaftaranController extends Controller
             ];
         }
 
-        // Ambil daftar paket CBT aktif dikelompokkan berdasarkan jenjang_id
+        // Ambil daftar paket CBT aktif dikelompokkan berdasarkan jenjang_id dengan hitungan semua jenis soal
         $paketUjianByJenjang = UjianPaket::where('aktif', true)
-            ->withCount('soals')
+            ->withCount(['soals', 'soalsPgKompleks', 'soalsBenarSalah', 'soalsAngket', 'soalUraians'])
             ->orderBy('judul')
             ->get()
             ->groupBy('jenjang_id')
             ->map(function ($list) {
-                return $list->map(fn ($p) => [
-                    'id'           => $p->id,
-                    'judul'        => $p->judul,
-                    'soals_count'  => $p->soals_count,
-                    'durasi_menit' => $p->durasi_menit,
-                ])->values();
+                return $list->map(function ($p) {
+                    // Total semua soal dari berbagai tipe (sesuaikan property withCount Laravel)
+                    $totalSoal = $p->soals_count 
+                               + $p->soals_pg_kompleks_count 
+                               + $p->soals_benar_salah_count 
+                               + $p->soals_angket_count 
+                               + $p->soal_uraians_count;
+
+                    return [
+                        'id'           => $p->id,
+                        'judul'        => $p->judul,
+                        'soals_count'  => $totalSoal,
+                        'durasi_menit' => $p->durasi_menit,
+                    ];
+                })->values();
             });
 
         $stats = [

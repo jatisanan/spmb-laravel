@@ -144,14 +144,13 @@ Route::middleware(['auth', 'admin'])
         Route::delete('/cbt/soal/angket/{soal}', [\App\Http\Controllers\Admin\Cbt\SoalAngketController::class, 'destroy'])->name('cbt.soal.angket.destroy');
         Route::post('/cbt/paket/{paket}/angket/skala-global', [\App\Http\Controllers\Admin\Cbt\SoalAngketController::class, 'updateSkalaGlobal'])->name('cbt.soal.angket.skala-global');
 
-        // ---------- Live Monitor Ujian CBT ----------
-        Route::get('/cbt/monitor', [\App\Http\Controllers\Admin\UjianHasilController::class, 'monitor'])->name('cbt.monitor');
-        Route::get('/cbt/monitor/data', [\App\Http\Controllers\Admin\UjianHasilController::class, 'monitorData'])->name('cbt.monitor.data');
-        Route::post('/cbt/monitor/{sesi}/paksa-selesai', [\App\Http\Controllers\Admin\UjianHasilController::class, 'paksaSelesai'])->name('cbt.monitor.paksa-selesai');
-        Route::post('/cbt/monitor/buka-massal', [\App\Http\Controllers\Admin\UjianHasilController::class, 'bukaUjianMassal'])->name('cbt.monitor.buka-massal');
-        Route::get('/cbt/monitor/list-data', [\App\Http\Controllers\Admin\UjianHasilController::class, 'monitorListData'])->name('cbt.monitor.list-data');
-        Route::post('/cbt/monitor/buka-satuan/{pendaftaran}', [\App\Http\Controllers\Admin\UjianHasilController::class, 'bukaSatuan'])->name('cbt.monitor.buka-satuan');
-        
+        // ---------- Live Monitor Ujian CBT (Menggunakan MonitorUjianController) ----------
+        Route::get('/cbt/monitor', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'index'])->name('cbt.monitor');
+        Route::get('/cbt/monitor/list-data', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'listData'])->name('cbt.monitor.list-data');
+        Route::post('/cbt/monitor/buka-massal', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'bukaMassal'])->name('cbt.monitor.buka-massal');
+        Route::get('/cbt/monitor/buka-satuan/{pendaftaran}', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'bukaSatuan'])->name('cbt.monitor.buka-satuan');
+        Route::post('/cbt/monitor/{sesi}/paksa-selesai', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'paksaSelesai'])->name('cbt.monitor.paksa-selesai');
+
         // ---------- Pengaturan Multi-Paket Per Gelombang ----------
         Route::post('/cbt/gelombang/{gelombang}/paket', [\App\Http\Controllers\Admin\Cbt\GelombangUjianPaketController::class, 'store'])->name('cbt.gelombang-paket.store');
         Route::delete('/cbt/gelombang-paket/{gelombangPaket}', [\App\Http\Controllers\Admin\Cbt\GelombangUjianPaketController::class, 'destroy'])->name('cbt.gelombang-paket.destroy');
@@ -186,7 +185,7 @@ Route::middleware(['auth', 'student'])
         Route::prefix('ujian-cbt')->name('cbt.')->group(function () {
             Route::get('/', [CbtUjianController::class, 'lobby'])->name('lobby');
             Route::post('/mulai', [CbtUjianController::class, 'mulai'])->name('mulai');
-            Route::get('/ruang', [CbtUjianController::class, 'ruang'])->name('ruang');
+            Route::get('/ruang/{sesi}', [CbtUjianController::class, 'ruang'])->name('ruang'); // <-- Tambahkan parameter {sesi} di sini
             Route::post('/simpan-jawaban', [CbtUjianController::class, 'simpanJawaban'])->name('simpan-jawaban');
             Route::post('/selesai', [CbtUjianController::class, 'selesai'])->name('selesai');
         });

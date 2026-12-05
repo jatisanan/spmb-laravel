@@ -2,7 +2,7 @@
 
 @section('title', 'Hasil Ujian CBT')
 @section('page-title', 'Hasil Ujian CBT')
-@section('page-subtitle', 'Rekapitulasi nilai dan analisis pengerjaan ujian CBT santri')
+@section('page-subtitle', 'Rekapitulasi nilai dan analisis pengerjaan ujian CBT santri multi-paket')
 
 @section('content')
 <div x-data="{
@@ -94,8 +94,8 @@
             <div>
                 <label class="mb-1.5 block text-xs font-bold text-[#244535]">Status Ujian</label>
                 <select name="status" class="field-control text-sm">
-                    <option value="">Semua Status</option>
-                    <option value="selesai" @selected(request('status') === 'selesai')>Selesai</option>
+                    <option value="" @selected(request('status') === '')>Semua Status</option>
+                    <option value="selesai" @selected(request('status', 'selesai') === 'selesai')>Selesai</option>
                     <option value="sedang_ujian" @selected(request('status') === 'sedang_ujian')>Sedang Mengerjakan</option>
                 </select>
             </div>
@@ -116,101 +116,99 @@
         </div>
     </form>
 
-    {{-- TABEL HASIL UJIAN CBT --}}
+    {{-- TABEL REKAPITULASI HASIL UJIAN CBT (MULTI-PAKET) --}}
     <div class="rounded-2xl border border-[#dce6d3] bg-white shadow-sm overflow-hidden">
         <div class="admin-table-wrap">
             <table class="admin-table">
                 <thead>
                     <tr>
+                        <th class="w-12 text-center">No</th>
                         <th>Santri</th>
-                        <th>Jenjang & Paket Soal</th>
-                        <th>Waktu Pengerjaan</th>
-                        <th>Status</th>
-                        <th>Rincian (B / S / K)</th>
-                        <th>Skor Akhir</th>
-                        <th class="text-right">Aksi</th>
+                        <th>Jenjang</th>
+                        <th>Progres Paket & Rincian Nilai (Multi-Paket)</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse ($sesis as $sesi)
-                        @php
-                            $p = $sesi->pendaftaran;
-                            $selesai = $sesi->status === 'selesai';
-                            $skorTampil = fmod((float)$sesi->skor_akhir, 1) == 0
-                                ? (int) $sesi->skor_akhir
-                                : number_format((float)$sesi->skor_akhir, 2);
-                        @endphp
+                    @forelse ($pendaftars as $index => $p)
                         <tr>
+                            <td class="text-center font-mono text-xs text-[#617064]" x-text="{{ $pendaftars->firstItem() + $index }}"></td>
                             <td>
-                                <p class="font-bold text-[#0d4a36]">{{ $p?->nama_lengkap ?? '—' }}</p>
-                                <p class="font-mono text-xs text-[#617064]">{{ $p?->nomor_pendaftaran }}</p>
+                                <p class="font-bold text-[#0d4a36]">{{ $p->nama_lengkap ?? '—' }}</p>
+                                <p class="font-mono text-xs text-[#617064]">{{ $p->nomor_pendaftaran }}</p>
                             </td>
                             <td>
                                 <span class="inline-block rounded bg-[#eef5e9] px-2 py-0.5 text-[10px] font-bold uppercase text-[#0d4a36]">
-                                    {{ $p?->jenjang?->nama }}
+                                    {{ $p->jenjang?->nama ?? '-' }}
                                 </span>
-                                <p class="text-xs font-semibold text-[#244535] mt-1">
-                                    {{ $sesi->paket?->judul ?? $sesi->judul_paket_snapshot ?? '—' }}
-                                    @if (!$sesi->paket && $sesi->judul_paket_snapshot)
-                                        <span class="ml-1 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-normal text-gray-500">(Paket Dihapus)</span>
-                                    @endif
-                                </p>
-                            </td>
-                            <td class="text-xs">
-                                <p><span class="text-[#617064]">Mulai:</span> <strong>{{ $sesi->waktu_mulai?->format('d/m/Y H:i') }}</strong></p>
-                                @if ($sesi->waktu_submit)
-                                    <p class="mt-0.5"><span class="text-[#617064]">Selesai:</span> <strong>{{ $sesi->waktu_submit->format('H:i') }}</strong></p>
-                                @endif
                             </td>
                             <td>
-                                @if ($selesai)
-                                    <span class="status-chip status-success">Selesai</span>
-                                @else
-                                    <span class="status-chip status-pending">Sedang Mengerjakan</span>
-                                @endif
-                            </td>
-                            <td>
-                                @if ($selesai)
-                                    <div class="flex items-center gap-1.5 text-xs font-bold">
-                                        <span class="rounded bg-emerald-100 text-emerald-800 px-2 py-0.5" title="Benar">{{ $sesi->jumlah_benar }} B</span>
-                                        <span class="rounded bg-rose-100 text-rose-800 px-2 py-0.5" title="Salah">{{ $sesi->jumlah_salah }} S</span>
-                                        <span class="rounded bg-gray-100 text-gray-700 px-2 py-0.5" title="Kosong">{{ $sesi->jumlah_kosong }} K</span>
-                                    </div>
-                                @else
-                                    <span class="text-xs text-[#617064] italic">Menunggu submit...</span>
-                                @endif
-                            </td>
-                            <td>
-                                @if ($selesai)
-                                    <span class="inline-flex items-center justify-center rounded-xl bg-[#0d4a36] px-3 py-1 text-sm font-extrabold text-[#e9d28b]">
-                                        {{ $skorTampil }}
-                                    </span>
-                                @else
-                                    <span class="text-xs text-[#617064]">—</span>
-                                @endif
-                            </td>
-                            <td>
-                                <div class="flex items-center justify-end gap-1.5">
-                                    <a href="{{ route('admin.cbt.hasil.show', $sesi) }}"
-                                       class="inline-flex items-center gap-1.5 rounded-lg bg-[#5d9f3f] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#4c8632]">
-                                        <i data-lucide="eye" class="h-3.5 w-3.5"></i> Rincian
-                                    </a>
+                                <div class="space-y-2 py-1">
+                                    @forelse ($p->ujianSesis as $sesi)
+                                        @php
+                                            $selesai = $sesi->status === 'selesai';
+                                            $skorTampil = fmod((float)$sesi->skor_akhir, 1) == 0
+                                                ? (int) $sesi->skor_akhir
+                                                : number_format((float)$sesi->skor_akhir, 2);
+                                        @endphp
+                                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e1e9da] bg-[#fafcf8] p-2.5 text-xs">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="flex items-center gap-2">
+                                                    <span class="font-bold text-[#0d4a36]">{{ $sesi->paket?->judul ?? $sesi->judul_paket_snapshot ?? 'Paket Soal' }}</span>
+                                                    @if ($selesai)
+                                                        <span class="status-chip status-success text-[10px]">Selesai</span>
+                                                    @else
+                                                        <span class="status-chip status-pending text-[10px]">Sedang Mengerjakan</span>
+                                                    @endif
+                                                </div>
+                                                <p class="text-[11px] text-[#617064] mt-0.5">
+                                                    Mulai: <strong>{{ $sesi->waktu_mulai?->format('d/m/Y H:i') }}</strong>
+                                                    @if ($sesi->waktu_submit)
+                                                        | Selesai: <strong>{{ $sesi->waktu_submit->format('H:i') }}</strong>
+                                                    @endif
+                                                </p>
+                                            </div>
 
-                                    @if (auth()->user()->role === 'super_admin')
-                                        <button type="button"
-                                                @click="bukaReset('{{ route('admin.cbt.hasil.reset', $sesi) }}', @js($p?->nama_lengkap ?? 'Peserta'), @js($p?->nomor_pendaftaran ?? '-'))"
-                                                class="rounded-lg border border-[#f2c1ae] p-1.5 text-[#963d21] hover:bg-[#fff0ea] transition"
-                                                title="Hapus Hasil & Reset Ujian (Khusus Super Admin)">
-                                            <i data-lucide="trash-2" class="h-4 w-4"></i>
-                                        </button>
-                                    @endif
+                                            <div class="flex items-center gap-3">
+                                                @if ($selesai)
+                                                    <div class="hidden md:flex items-center gap-1 font-bold">
+                                                        <span class="rounded bg-emerald-100 text-emerald-800 px-1.5 py-0.5 text-[10px]" title="Benar">{{ $sesi->jumlah_benar }}B</span>
+                                                        <span class="rounded bg-rose-100 text-rose-800 px-1.5 py-0.5 text-[10px]" title="Salah">{{ $sesi->jumlah_salah }}S</span>
+                                                        <span class="rounded bg-gray-100 text-gray-700 px-1.5 py-0.5 text-[10px]" title="Kosong">{{ $sesi->jumlah_kosong }}K</span>
+                                                    </div>
+                                                    <span class="inline-flex items-center justify-center rounded-lg bg-[#0d4a36] px-2.5 py-1 text-xs font-extrabold text-[#e9d28b]">
+                                                        Skor: {{ $skorTampil }}
+                                                    </span>
+                                                @else
+                                                    <span class="text-[11px] text-[#617064] italic">Belum disubmit</span>
+                                                @endif
+
+                                                <div class="flex items-center gap-1">
+                                                    <a href="{{ route('admin.cbt.hasil.show', $sesi) }}"
+                                                       class="inline-flex items-center gap-1 rounded-lg bg-[#5d9f3f] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#4c8632]" title="Lihat Rincian Jawaban">
+                                                        <i data-lucide="eye" class="h-3 w-3"></i> Rincian
+                                                    </a>
+
+                                                    @if (auth()->user()->role === 'super_admin')
+                                                        <button type="button"
+                                                                @click="bukaReset('{{ route('admin.cbt.hasil.reset', $sesi) }}', @js($p->nama_lengkap ?? 'Peserta'), @js($p->nomor_pendaftaran ?? '-'))"
+                                                                class="rounded-lg border border-[#f2c1ae] p-1 text-[#963d21] hover:bg-[#fff0ea] transition"
+                                                                title="Hapus Hasil & Reset Ujian Paket Ini">
+                                                            <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                                                        </button>
+                                                    @endif
+                                                </div>
+                                            </div>
+                                        </div>
+                                    @empty
+                                        <p class="text-xs text-amber-700 italic bg-amber-50 border border-amber-200 rounded-lg p-2">Belum ada sesi pengerjaan paket ujian untuk peserta ini.</p>
+                                    @endforelse
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="py-8 text-center text-sm text-[#617064]">
-                                Belum ada data pengerjaan ujian CBT.
+                            <td colspan="4" class="py-8 text-center text-sm text-[#617064]">
+                                Belum ada data pengerjaan ujian CBT santri.
                             </td>
                         </tr>
                     @endforelse
@@ -218,9 +216,9 @@
             </table>
         </div>
 
-        @if ($sesis->hasPages())
+        @if ($pendaftars->hasPages())
             <div class="px-5 py-3 border-t border-[#e1e9da] bg-[#fafcf8]">
-                {{ $sesis->links() }}
+                {{ $pendaftars->links() }}
             </div>
         @endif
     </div>
@@ -262,8 +260,8 @@
                     </div>
 
                     <ul class="space-y-1.5 text-xs text-[#536057] list-disc pl-5 leading-5">
-                        <li>Seluruh <strong>rekaman jawaban dan skor akhir</strong> santri ini akan dihapus permanen.</li>
-                        <li>Status ujian akan dikembalikan ke <strong>Ujian Dibuka</strong> sehingga santri dapat mengerjakan ulang dari awal.</li>
+                        <li>Seluruh <strong>rekaman jawaban dan skor akhir sesi paket</strong> ini akan dihapus permanen.</li>
+                        <li>Status ujian peserta akan dikembalikan ke <strong>Ujian Dibuka</strong> untuk paket terkait.</li>
                     </ul>
 
                     <form method="POST" :action="resetAction" class="flex gap-2.5 pt-2 border-t border-[#edf0e9]">

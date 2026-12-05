@@ -389,10 +389,21 @@
         @php
             $ujianDibuka = $pendaftaran->status_ujian === 'Ujian Dibuka';
             $ujianSelesai = $pendaftaran->status_ujian === 'Sudah Ujian';
-            $isCbt = ($pendaftaran->metode_ujian ?? 'link_eksternal') === 'cbt_internal';
-            $cbtSiap = $isCbt && $pendaftaran->ujian_paket_id;
-            $sedangMengerjakanCbt = $cbtSiap && $pendaftaran->ujianSesi?->status === 'sedang_ujian';
-            $targetUjianUrl = $isCbt ? route('student.cbt.lobby') : ($pendaftaran->link_ujian ?? '#');
+            
+            $isCbt = ($pendaftaran->metode_ujian ?? 'cbt_internal') === 'cbt_internal';
+            
+            $cbtSiap = $isCbt;
+            $sesiAktif = $pendaftaran->ujianSesis?->where('status', 'sedang_ujian')->first();
+            $sedangMengerjakanCbt = $cbtSiap && $sesiAktif !== null;
+            
+            // PERUBAHAN: Jika sedang mengerjakan ujian, langsung arahkan ke route ruang ujian dengan ID sesi aktif, jika belum ke lobby
+            if ($isCbt) {
+                $targetUjianUrl = $sesiAktif 
+                    ? route('student.cbt.ruang', ['sesi' => $sesiAktif->id]) 
+                    : route('student.cbt.lobby');
+            } else {
+                $targetUjianUrl = $pendaftaran->link_ujian ?? '#';
+            }
         @endphp
 
         <div class="rounded-2xl border-2 {{ $ujianDibuka ? 'border-[#5d9f3f] bg-[#f4f9f0]' : ($ujianSelesai ? 'border-[#b9dca8] bg-[#e8f4df]' : 'border-[#cbd5e1] bg-[#f8fafc]') }} p-5 sm:p-6 mb-5">
@@ -421,7 +432,7 @@
                     <p class="mt-1 text-sm text-[#617064] leading-6">
                         @if($ujianDibuka)
                             @if($isCbt)
-                                Portal Ujian CBT sudah dibuka ({{ $pendaftaran->ujianPaket?->judul ?? 'CBT Internal' }}). Klik tombol di samping untuk {{ $sedangMengerjakanCbt ? 'melanjutkan' : 'memulai' }} ujian.
+                                Portal Ujian CBT sudah dibuka. Klik tombol di samping untuk {{ $sedangMengerjakanCbt ? 'melanjutkan' : 'memulai' }} ujian.
                             @else
                                 Portal ujian sudah dibuka! Klik tombol di samping untuk mulai mengerjakan soal ujian (Form Ujian Online).
                             @endif
