@@ -111,7 +111,7 @@ Route::middleware(['auth', 'admin'])
         // ---------- Hasil & Rekap Ujian CBT ----------
         Route::get('/cbt/hasil', [\App\Http\Controllers\Admin\UjianHasilController::class, 'index'])->name('cbt.hasil.index');
         Route::get('/cbt/hasil/export', [\App\Http\Controllers\Admin\UjianHasilController::class, 'export'])->name('cbt.hasil.export');
-        Route::get('/cbt/hasil/{sesi}', [\App\Http\Controllers\Admin\UjianHasilController::class, 'show'])->name('cbt.hasil.show');
+        Route::get('/cbt/hasil/{pendaftaran}', [\App\Http\Controllers\Admin\UjianHasilController::class, 'show'])->name('cbt.hasil.show');
         Route::post('/cbt/hasil/{sesi}/nilai-uraian', [\App\Http\Controllers\Admin\UjianHasilController::class, 'simpanNilaiUraian'])->name('cbt.hasil.simpan-nilai-uraian');
         Route::delete('/cbt/hasil/{sesi}/reset', [\App\Http\Controllers\Admin\UjianHasilController::class, 'reset'])->name('cbt.hasil.reset');
 

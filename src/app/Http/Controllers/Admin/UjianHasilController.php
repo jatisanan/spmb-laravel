@@ -60,15 +60,18 @@ class UjianHasilController extends Controller
         return view('admin.cbt.hasil.index', compact('pendaftars', 'jenjangs', 'pakets', 'stats'));
     }
 
-    public function show(UjianSesi $sesi): View
+    public function show(Pendaftaran $pendaftaran): View
     {
-        $sesi->load([
-            'pendaftaran.jenjang',
-            'paket',
-            'jawabans' => fn ($q) => $q->orderBy('nomor_urut')->with('soal'),
+        $pendaftaran->load([
+            'jenjang',
+            'ujianSesis' => function($q) {
+                $q->where('status', 'selesai')->orderBy('waktu_mulai');
+            },
+            'ujianSesis.paket',
+            'ujianSesis.jawabans' => fn ($q) => $q->orderBy('nomor_urut')->with('soal'),
         ]);
 
-        return view('admin.cbt.hasil.show', compact('sesi'));
+        return view('admin.cbt.hasil.show', compact('pendaftaran'));
     }
 
     public function simpanNilaiUraian(Request $request, UjianSesi $sesi): RedirectResponse

@@ -125,7 +125,8 @@
                         <th class="w-12 text-center">No</th>
                         <th>Santri</th>
                         <th>Jenjang</th>
-                        <th>Progres Paket & Rincian Nilai (Multi-Paket)</th>
+                        <th>Rincian Paket & Skor</th>
+                        <th class="w-32 text-center">Aksi</th> {{-- Tambah kolom Aksi --}}
                     </tr>
                 </thead>
                 <tbody>
@@ -142,93 +143,38 @@
                                 </span>
                             </td>
                             <td>
-                                <div class="space-y-2 py-1">
+                                {{-- Tampilan ringkas paket tanpa tombol --}}
+                                <div class="flex flex-wrap gap-2 py-1">
                                     @forelse ($p->ujianSesis as $sesi)
                                         @php
-                                            $selesai = $sesi->status === 'selesai';
-                                            $skorTampil = fmod((float)$sesi->skor_akhir, 1) == 0
-                                                ? (int) $sesi->skor_akhir
-                                                : number_format((float)$sesi->skor_akhir, 2);
-                                            $jenisSesi = $sesi->jawabans->first()?->snapshot_soal['jenis'] ?? null;
+                                            $skorTampil = fmod((float)$sesi->skor_akhir, 1) == 0 ? (int)$sesi->skor_akhir : number_format((float)$sesi->skor_akhir, 2);
                                         @endphp
-                                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e1e9da] bg-[#fafcf8] p-2.5 text-xs">
-                                            <div class="min-w-0 flex-1">
-                                                <div class="flex items-center gap-2">
-                                                    <span class="font-bold text-[#0d4a36]">{{ $sesi->paket?->judul ?? $sesi->judul_paket_snapshot ?? 'Paket Soal' }}</span>
-                                                    @if ($selesai)
-                                                        <span class="status-chip status-success text-[10px]">Selesai</span>
-                                                    @else
-                                                        <span class="status-chip status-pending text-[10px]">Sedang Mengerjakan</span>
-                                                    @endif
-                                                </div>
-                                                <p class="text-[11px] text-[#617064] mt-0.5">
-                                                    Mulai: <strong>{{ $sesi->waktu_mulai?->format('d/m/Y H:i') }}</strong>
-                                                    @if ($sesi->waktu_submit)
-                                                        | Selesai: <strong>{{ $sesi->waktu_submit->format('H:i') }}</strong>
-                                                    @endif
-                                                </p>
-                                            </div>
-
-                                            <div class="flex items-center gap-3">
-                                                @if ($selesai)
-                                                    @if ($jenisSesi === 'uraian')
-                                                        <span class="hidden md:inline-flex rounded bg-amber-100 text-amber-800 px-2 py-0.5 text-[10px] font-bold">
-                                                            {{ $sesi->jumlah_kosong }} Kosong • Koreksi Manual
-                                                        </span>
-                                                    @elseif ($jenisSesi === 'angket')
-                                                        @php
-                                                            $totalButirAngket = $sesi->jawabans->count();
-                                                            $terjawabAngket = max(0, $totalButirAngket - (int) $sesi->jumlah_kosong);
-                                                        @endphp
-                                                        <span class="hidden md:inline-flex rounded bg-purple-100 text-purple-800 px-2 py-0.5 text-[10px] font-bold">
-                                                            Terjawab {{ $terjawabAngket }}/{{ $totalButirAngket }} Butir
-                                                            @if ($sesi->jumlah_kosong > 0)
-                                                                ({{ $sesi->jumlah_kosong }} Kosong)
-                                                            @endif
-                                                        </span>
-                                                    @else
-                                                        <div class="hidden md:flex items-center gap-1 font-bold">
-                                                            <span class="rounded bg-emerald-100 text-emerald-800 px-1.5 py-0.5 text-[10px]" title="Benar">{{ $sesi->jumlah_benar }}B</span>
-                                                            <span class="rounded bg-rose-100 text-rose-800 px-1.5 py-0.5 text-[10px]" title="Salah">{{ $sesi->jumlah_salah }}S</span>
-                                                            <span class="rounded bg-gray-100 text-gray-700 px-1.5 py-0.5 text-[10px]" title="Kosong">{{ $sesi->jumlah_kosong }}K</span>
-                                                        </div>
-                                                    @endif
-
-                                                    <span class="inline-flex items-center justify-center rounded-lg bg-[#0d4a36] px-2.5 py-1 text-xs font-extrabold text-[#e9d28b]">
-                                                        Skor: {{ $skorTampil }}
-                                                    </span>
-                                                @else
-                                                    <span class="text-[11px] text-[#617064] italic">Belum disubmit</span>
-                                                @endif
-
-                                                <div class="flex items-center gap-1">
-                                                    <a href="{{ route('admin.cbt.hasil.show', $sesi) }}"
-                                                       class="inline-flex items-center gap-1 rounded-lg bg-[#5d9f3f] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#4c8632]" title="Lihat Rincian Jawaban">
-                                                        <i data-lucide="eye" class="h-3 w-3"></i> Rincian
-                                                    </a>
-
-                                                    @if (auth()->user()->role === 'super_admin')
-                                                        <button type="button"
-                                                                @click="bukaReset('{{ route('admin.cbt.hasil.reset', $sesi) }}', @js($p->nama_lengkap ?? 'Peserta'), @js($p->nomor_pendaftaran ?? '-'))"
-                                                                class="rounded-lg border border-[#f2c1ae] p-1 text-[#963d21] hover:bg-[#fff0ea] transition"
-                                                                title="Hapus Hasil & Reset Ujian Paket Ini">
-                                                            <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
-                                                        </button>
-                                                    @endif
-                                                </div>
-                                            </div>
+                                        <div class="flex items-center gap-2 rounded-lg border border-[#e1e9da] bg-[#fafcf8] px-2.5 py-1.5 text-xs">
+                                            <span class="font-bold text-[#0d4a36] truncate max-w-[150px]" title="{{ $sesi->paket?->judul ?? 'Paket' }}">
+                                                {{ $sesi->paket?->judul ?? 'Paket' }}
+                                            </span>
+                                            @if ($sesi->status === 'selesai')
+                                                <span class="rounded bg-[#0d4a36] px-1.5 text-[10px] font-bold text-[#e9d28b]">{{ $skorTampil }}</span>
+                                            @else
+                                                <span class="rounded bg-amber-100 px-1.5 text-[10px] font-bold text-amber-800">Mengerjakan</span>
+                                            @endif
                                         </div>
                                     @empty
-                                        <p class="text-xs text-amber-700 italic bg-amber-50 border border-amber-200 rounded-lg p-2">Belum ada sesi pengerjaan paket ujian untuk peserta ini.</p>
+                                        <p class="text-xs text-amber-700 italic">Belum ada paket.</p>
                                     @endforelse
                                 </div>
+                            </td>
+                            <td class="text-center">
+                                {{-- 1 Tombol untuk semua paket --}}
+                                <a href="{{ route('admin.cbt.hasil.show', $p) }}" 
+                                   class="inline-flex items-center gap-1.5 rounded-lg bg-[#5d9f3f] px-3 py-2 text-xs font-bold text-white hover:bg-[#4c8632] transition shadow-sm w-full justify-center">
+                                    <i data-lucide="eye" class="h-3.5 w-3.5"></i> Detail Nilai
+                                </a>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="py-8 text-center text-sm text-[#617064]">
-                                Belum ada data pengerjaan ujian CBT santri.
-                            </td>
+                            <td colspan="5" class="py-8 text-center text-sm text-[#617064]">Belum ada data pengerjaan ujian CBT santri.</td>
                         </tr>
                     @endforelse
                 </tbody>
