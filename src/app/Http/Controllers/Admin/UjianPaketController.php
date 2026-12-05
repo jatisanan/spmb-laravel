@@ -179,8 +179,14 @@ class UjianPaketController extends Controller
 
     public function preview(UjianPaket $paket): \Illuminate\View\View
     {
-        $paket->load(['jenjang', 'soals']);
-        $soals = $paket->soals;
+        $paket->load([
+            'jenjang',
+            'soals',
+            'soalsPgKompleks',
+            'soalsBenarSalah',
+            'soalsAngket',
+            'soalUraians',
+        ]);
 
         $pendaftaran = new \App\Models\Pendaftaran([
             'nama_lengkap'      => 'PESERTA PREVIEW (ADMIN)',
@@ -188,19 +194,132 @@ class UjianPaketController extends Controller
         ]);
         $pendaftaran->setRelation('jenjang', $paket->jenjang);
 
-        $jawabans = $soals->map(function ($soal, $index) {
-            return (object)[
-                'id'              => 9999 + $index,
-                'nomor_urut'      => $index + 1,
+        $items = collect();
+
+        foreach ($paket->soals ?? collect() as $idx => $soal) {
+            $items->push((object) [
+                'id'              => $soal->id ?? ('pg-' . $idx),
+                'nomor_urut'      => $soal->urutan ?? ($items->count() + 1),
                 'jawaban_dipilih' => null,
+                'jawaban_teks'    => '',
                 'ragu_ragu'       => false,
                 'urutan_opsi'     => ['A', 'B', 'C', 'D', 'E'],
                 'soal'            => $soal,
-            ];
+                'snapshot_soal'   => [
+                    'jenis'         => 'pilihan_ganda',
+                    'pertanyaan'    => $soal->pertanyaan,
+                    'gambar'        => $soal->gambar ?? null,
+                    'opsi_a'        => $soal->opsi_a ?? null,
+                    'opsi_b'        => $soal->opsi_b ?? null,
+                    'opsi_c'        => $soal->opsi_c ?? null,
+                    'opsi_d'        => $soal->opsi_d ?? null,
+                    'opsi_e'        => $soal->opsi_e ?? null,
+                    'kunci_jawaban' => $soal->kunci_jawaban ?? null,
+                    'bobot_nilai'   => $soal->bobot_nilai ?? 1,
+                ],
+            ]);
+        }
+
+        foreach ($paket->soalsPgKompleks ?? collect() as $idx => $soal) {
+            $rawOpsi = $soal->opsi_json ?? $soal->opsi ?? [];
+            while (is_string($rawOpsi)) {
+                $rawOpsi = json_decode($rawOpsi, true);
+            }
+            $items->push((object) [
+                'id'              => $soal->id ?? ('pgk-' . $idx),
+                'nomor_urut'      => $soal->urutan ?? ($items->count() + 1),
+                'jawaban_dipilih' => [],
+                'jawaban_teks'    => '',
+                'ragu_ragu'       => false,
+                'urutan_opsi'     => null,
+                'soal'            => $soal,
+                'snapshot_soal'   => [
+                    'jenis'         => 'pg_kompleks',
+                    'pertanyaan'    => $soal->pertanyaan,
+                    'gambar'        => $soal->gambar ?? null,
+                    'opsi'          => is_array($rawOpsi) ? $rawOpsi : [],
+                    'kunci_jawaban' => $soal->kunci_jawaban ?? [],
+                    'bobot_nilai'   => $soal->bobot_nilai ?? 1,
+                ],
+            ]);
+        }
+
+        foreach ($paket->soalsBenarSalah ?? collect() as $idx => $soal) {
+            $teks = $soal->pernyataan ?? $soal->pertanyaan ?? '';
+            $items->push((object) [
+                'id'              => $soal->id ?? ('bs-' . $idx),
+                'nomor_urut'      => $soal->urutan ?? ($items->count() + 1),
+                'jawaban_dipilih' => [],
+                'jawaban_teks'    => '',
+                'ragu_ragu'       => false,
+                'urutan_opsi'     => null,
+                'soal'            => $soal,
+                'snapshot_soal'   => [
+                    'jenis'           => 'benar_salah',
+                    'soal_id'         => $soal->id ?? null,
+                    'pertanyaan'      => $teks,
+                    'pernyataan'      => $teks,
+                    'gambar'          => $soal->gambar ?? null,
+                    'pernyataan_list' => [['teks' => $teks]],
+                    'kunci_jawaban'   => $soal->kunci_jawaban ?? null,
+                    'bobot_nilai'     => $soal->bobot_nilai ?? 1,
+                ],
+            ]);
+        }
+
+        foreach ($paket->soalsAngket ?? collect() as $idx => $soal) {
+            $skala = in_array((int) ($soal->bobot_nilai ?? 5), [4, 5], true) ? (int) $soal->bobot_nilai : 5;
+            $items->push((object) [
+                'id'              => $soal->id ?? ('ang-' . $idx),
+                'nomor_urut'      => $soal->urutan ?? ($items->count() + 1),
+                'jawaban_dipilih' => null,
+                'jawaban_teks'    => '',
+                'ragu_ragu'       => false,
+                'urutan_opsi'     => null,
+                'soal'            => $soal,
+                'snapshot_soal'   => [
+                    'jenis'       => 'angket',
+                    'pertanyaan'  => $soal->pernyataan ?? $soal->pertanyaan ?? '',
+                    'gambar'      => $soal->gambar ?? null,
+                    'skala'       => $skala,
+                    'sifat'       => $soal->sifat ?? 'positif',
+                    'bobot_nilai' => $skala,
+                ],
+            ]);
+        }
+
+        foreach ($paket->soalUraians ?? collect() as $idx => $soal) {
+            $items->push((object) [
+                'id'              => $soal->id ?? ('ura-' . $idx),
+                'nomor_urut'      => $soal->urutan ?? ($items->count() + 1),
+                'jawaban_dipilih' => null,
+                'jawaban_teks'    => '',
+                'ragu_ragu'       => false,
+                'urutan_opsi'     => null,
+                'soal'            => $soal,
+                'snapshot_soal'   => [
+                    'jenis'       => 'uraian',
+                    'pertanyaan'  => $soal->pertanyaan,
+                    'gambar'      => $soal->gambar ?? null,
+                    'bobot_nilai' => $soal->bobot ?? $soal->bobot_nilai ?? 1,
+                ],
+            ]);
+        }
+
+        $jawabans = $items->sortBy('nomor_urut')->values()->map(function ($item, $idx) {
+            $item->nomor_urut = $idx + 1;
+            return $item;
         });
 
-        $sisaDetik = $paket->durasi_menit * 60;
+        $sisaDetik = ($paket->durasi_menit ?? 60) * 60;
+        $isPreview = true;
 
-        return view('student.cbt.ruang', compact('pendaftaran', 'jawabans', 'sisaDetik'));
+        return view('student.cbt.ruang', compact(
+            'paket',
+            'pendaftaran',
+            'jawabans',
+            'sisaDetik',
+            'isPreview'
+        ));
     }
 }

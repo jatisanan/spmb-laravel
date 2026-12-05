@@ -5,7 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
-    <title>Ruang Ujian CBT — {{ $pendaftaran->nama_lengkap }}</title>
+    {{-- Favicon: otomatis pakai header_logo --}}
+    @php
+        $faviconPath = \App\Models\PengaturanSitus::get('header_logo', 'images/logo.png');
+        $faviconUrl  = str_starts_with($faviconPath, 'http')
+            ? $faviconPath
+            : (file_exists(storage_path('app/public/' . $faviconPath))
+                ? asset('storage/' . $faviconPath)
+                : asset($faviconPath));
+    @endphp
+    <link rel="icon" type="image/png" href="{{ $faviconUrl }}">
+    <link rel="apple-touch-icon" href="{{ $faviconUrl }}">
+
+    <title>Ruang Ujian CBT — {{ $pendaftaran->nama_lengkap ?? 'Peserta' }}</title>
 
     {{-- Google Fonts & Tailwind --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,10 +36,13 @@
 <body class="bg-[#f4f7f2] text-[#193128] antialiased min-h-screen flex flex-col select-none">
 
 @php
-    $isSma = str_contains(strtolower($pendaftaran->jenjang->nama ?? ''), 'sma');
+    $paket = $paket ?? null;
+    $isPreview = $isPreview ?? false;
+
+    $isSma = str_contains(strtolower($pendaftaran->jenjang->nama ?? ($paket?->jenjang?->nama ?? '')), 'sma');
     $defaultOpsi = $isSma ? ['A', 'B', 'C', 'D', 'E'] : ['A', 'B', 'C', 'D'];
 
-    $bsCollection = collect($paket->soalsBenarSalah ?? [])->values();
+    $bsCollection = collect($paket?->soalsBenarSalah ?? [])->values();
     $bsById = $bsCollection->keyBy('id');
     $bsCursor = 0;
 
@@ -143,6 +158,48 @@
             }
         }
 
+        // ================================================================
+        // LABEL SKALA LIKERT UNTUK ANGKET
+        // ================================================================
+        $sifatAngket = $snapshot['sifat'] ?? ($soalModel->sifat ?? 'positif');
+        $skalaAngket = (int) ($snapshot['skala'] ?? ($soalModel->bobot_nilai ?? 4));
+
+        $labelSkala = [];
+        if ($jenisSoal === 'angket') {
+            if ($skalaAngket === 5) {
+                $labelSkala = ($sifatAngket === 'negatif')
+                    ? [
+                        1 => 'Sangat Setuju',
+                        2 => 'Setuju',
+                        3 => 'Netral',
+                        4 => 'Tidak Setuju',
+                        5 => 'Sangat Tidak Setuju',
+                    ]
+                    : [
+                        1 => 'Sangat Tidak Setuju',
+                        2 => 'Tidak Setuju',
+                        3 => 'Netral',
+                        4 => 'Setuju',
+                        5 => 'Sangat Setuju',
+                    ];
+            } else {
+                // skala 4
+                $labelSkala = ($sifatAngket === 'negatif')
+                    ? [
+                        1 => 'Sangat Setuju',
+                        2 => 'Setuju',
+                        3 => 'Tidak Setuju',
+                        4 => 'Sangat Tidak Setuju',
+                    ]
+                    : [
+                        1 => 'Sangat Tidak Setuju',
+                        2 => 'Tidak Setuju',
+                        3 => 'Setuju',
+                        4 => 'Sangat Setuju',
+                    ];
+            }
+        }
+
         return [
             'jawaban_id'      => $jwb->id,
             'nomor'           => $jwb->nomor_urut ?? ($loopIdx + 1),
@@ -151,7 +208,9 @@
             'gambar_soal'     => $gambarSoalPath ? asset('storage/' . $gambarSoalPath) : null,
             'opsi'            => $dataOpsiTampil,
             'pernyataan'      => $pernyataanItems,
-            'skala'           => $snapshot['skala'] ?? 5,
+            'skala'           => $skalaAngket,
+            'label_skala'     => $labelSkala,
+            'sifat'           => $sifatAngket,
             'jawaban_dipilih' => $jawabanDipilih,
             'jawaban_teks'    => $jwb->jawaban_teks ?? '',
             'ragu_ragu'       => (bool) $jwb->ragu_ragu,
@@ -169,20 +228,20 @@
                 </div>
                 <div>
                     <p class="text-[10px] font-bold uppercase tracking-[.16em] text-[#e9d28b]">
-                        {{ $pendaftaran->jenjang->nama ?? 'Ujian' }} • {{ $paket->judul }}
+                        {{ $pendaftaran->jenjang->nama ?? ($paket?->jenjang?->nama ?? 'Ujian') }} • {{ $paket?->judul ?? 'Preview Paket' }}
                     </p>
-                    <h1 class="display-font text-base sm:text-lg font-bold">{{ $pendaftaran->nama_lengkap }}</h1>
+                    <h1 class="display-font text-base sm:text-lg font-bold">{{ $pendaftaran->nama_lengkap ?? 'Peserta' }}</h1>
                 </div>
             </div>
 
             <div class="flex items-center gap-3">
                 <div class="text-xs px-3 py-1.5 rounded-lg bg-white/10">
-                    <span x-text="statusSimpan === 'saved' ? '✓ Tersimpan' : (statusSimpan === 'saving' ? 'Menyimpan...' : 'Gagal simpan (draf lokal aman)')"
-                          :class="statusSimpan === 'saved' ? 'text-emerald-300' : 'text-amber-300'"></span>
+                    <span x-text="isPreview ? 'Mode Preview Admin' : (statusSimpan === 'saved' ? '✓ Tersimpan' : (statusSimpan === 'saving' ? 'Menyimpan...' : 'Gagal simpan (draf lokal aman)'))"
+                          :class="isPreview || statusSimpan === 'saved' ? 'text-emerald-300' : 'text-amber-300'"></span>
                 </div>
 
                 <div class="flex items-center gap-2 rounded-xl px-4 py-2 font-mono text-sm sm:text-base font-extrabold bg-[#073528] text-[#e9d28b] border border-[#d8ae45]/40"
-                     :class="sisaDetik <= 300 ? 'bg-red-600 text-white animate-pulse' : ''">
+                     :class="!isPreview && sisaDetik <= 300 ? 'bg-red-600 text-white animate-pulse' : ''">
                     <i data-lucide="clock" class="h-4 w-4"></i>
                     <span x-text="formatWaktu(sisaDetik)">00:00:00</span>
                 </div>
@@ -193,140 +252,180 @@
     {{-- MAIN CONTENT --}}
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 grid gap-6 lg:grid-cols-12 items-start">
 
-        {{-- AREA SOAL (KIRI) --}}
-        <div class="lg:col-span-8 rounded-2xl bg-white border border-[#dce6d3] shadow-sm overflow-hidden">
-            <div class="px-5 py-4 bg-[#f4f8ee] border-b border-[#dce6d3] flex items-center justify-between">
-                <span class="inline-flex items-center rounded-lg bg-[#0d4a36] px-3.5 py-1.5 text-xs font-extrabold text-white">
-                    Soal No. <span class="ml-1 text-[#e9d28b]" x-text="soalAktif.nomor"></span>
-                </span>
-                <span class="text-xs font-semibold text-[#617064] uppercase" x-text="soalAktif.jenis.replace('_', ' ')"></span>
+        {{-- ===== KOLOM KIRI (SOAL + JAWABAN + NAV) ===== --}}
+        <div class="lg:col-span-8 space-y-4">
+
+            {{-- ===== CARD 1: SOAL ===== --}}
+            <div class="rounded-2xl bg-white border border-[#dce6d3] shadow-sm overflow-hidden">
+                <div class="px-5 py-3.5 bg-[#0d4a36] text-white flex items-center justify-between">
+                    <span class="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider">
+                        <i data-lucide="file-text" class="h-4 w-4 text-[#e9d28b]"></i>
+                        Soal No. <span class="text-[#e9d28b]" x-text="soalAktif ? soalAktif.nomor : 1"></span>
+                    </span>
+                    <span class="text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/15 text-[#e9d28b] uppercase" x-text="soalAktif ? soalAktif.jenis.replace('_', ' ') : ''"></span>
+                </div>
+
+                <div class="p-6 sm:p-8 space-y-5">
+                    {{-- Gambar Soal --}}
+                    <template x-if="soalAktif && soalAktif.gambar_soal">
+                        <div class="p-2 rounded-xl border border-[#dce6d3] bg-[#f8faf5] inline-block">
+                            <img :src="soalAktif.gambar_soal" class="max-h-64 rounded-lg object-contain">
+                        </div>
+                    </template>
+
+                    {{-- Teks Soal (selain benar_salah karena BS punya pernyataan sendiri) --}}
+                    <template x-if="soalAktif && soalAktif.pertanyaan && soalAktif.jenis !== 'benar_salah'">
+                        <div class="text-base sm:text-lg text-[#193128] font-medium leading-relaxed whitespace-pre-line" x-text="soalAktif.pertanyaan"></div>
+                    </template>
+
+                    {{-- Info tambahan per jenis --}}
+                    <template x-if="soalAktif && soalAktif.jenis === 'benar_salah'">
+                        <p class="text-xs font-semibold text-[#617064] italic">Tentukan Benar/Salah untuk setiap pernyataan di bawah ini:</p>
+                    </template>
+
+                    <template x-if="soalAktif && soalAktif.jenis === 'pg_kompleks'">
+                        <p class="text-xs font-semibold text-[#617064] italic">Pilih maksimal 2 jawaban yang benar:</p>
+                    </template>
+
+                    {{-- KETERANGAN ANGKET Disederhanakan (Tanpa Info Negatif/Positif) --}}
+                    <template x-if="soalAktif && soalAktif.jenis === 'angket'">
+                        <p class="text-xs font-semibold text-[#617064] italic">Pilih tingkat kesetujuan Anda yang paling sesuai dengan pernyataan di atas:</p>
+                    </template>
+
+                    <template x-if="soalAktif && soalAktif.jenis === 'uraian'">
+                        <p class="text-xs font-semibold text-[#617064] italic">Tulis jawaban Anda pada kotak di bawah ini:</p>
+                    </template>
+                </div>
             </div>
 
-            <div class="p-6 sm:p-8 space-y-6">
-                <template x-if="soalAktif.gambar_soal">
-                    <div class="p-2 rounded-xl border border-[#dce6d3] bg-[#f8faf5] inline-block">
-                        <img :src="soalAktif.gambar_soal" class="max-h-64 rounded-lg object-contain">
-                    </div>
-                </template>
+            {{-- ===== CARD 2: JAWABAN ===== --}}
+            <div class="rounded-2xl bg-white border border-[#dce6d3] shadow-sm overflow-hidden">
+                <div class="px-5 py-3.5 bg-[#f4f8ee] border-b border-[#dce6d3] flex items-center gap-2">
+                    <i data-lucide="pencil-line" class="h-4 w-4 text-[#0d4a36]"></i>
+                    <span class="text-xs font-extrabold text-[#0d4a36] uppercase tracking-wider">Lembar Jawaban</span>
+                </div>
 
-                <template x-if="soalAktif.pertanyaan && soalAktif.jenis !== 'benar_salah'">
-                    <div class="text-base sm:text-lg text-[#193128] font-medium leading-relaxed whitespace-pre-line" x-text="soalAktif.pertanyaan"></div>
-                </template>
+                <div class="p-6 sm:p-8">
 
-                {{-- 1. PILIHAN GANDA STANDAR --}}
-                <template x-if="soalAktif.jenis === 'pilihan_ganda'">
-                    <div class="space-y-3">
-                        <template x-for="opsi in soalAktif.opsi" :key="opsi.kode_asli">
-                            <button type="button" @click="pilihPg(opsi.kode_asli)"
-                                    class="w-full text-left flex items-start gap-3.5 rounded-xl border-2 p-4 transition"
-                                    :class="soalAktif.jawaban_dipilih === opsi.kode_asli ? 'border-[#0d4a36] bg-[#e8f4df]' : 'border-[#e1e9da] bg-white hover:bg-[#f8faf5]'">
-                                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-bold bg-[#edf1ec] text-[#244535]"
-                                      :class="soalAktif.jawaban_dipilih === opsi.kode_asli ? 'bg-[#0d4a36] text-[#e9d28b]' : ''"
-                                      x-text="opsi.label_tampil"></span>
-                                <span class="text-base font-medium pt-1" x-text="opsi.teks"></span>
-                            </button>
-                        </template>
-                    </div>
-                </template>
-
-                {{-- 2. PILIHAN GANDA KOMPLEKS (Multi-Select) --}}
-                <template x-if="soalAktif.jenis === 'pg_kompleks'">
-                    <div class="space-y-3">
-                        <p class="text-xs font-semibold text-[#617064]">Pilih satu atau lebih jawaban yang benar:</p>
-                        <template x-for="opsi in soalAktif.opsi" :key="opsi.kode_asli">
-                            <button type="button" @click="pilihPgKompleks(opsi.kode_asli)"
-                                    class="w-full text-left flex items-start gap-3.5 rounded-xl border-2 p-4 transition"
-                                    :class="Array.isArray(soalAktif.jawaban_dipilih) && soalAktif.jawaban_dipilih.includes(opsi.kode_asli) ? 'border-[#0d4a36] bg-[#e8f4df]' : 'border-[#e1e9da] bg-white hover:bg-[#f8faf5]'">
-                                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-bold bg-[#edf1ec] text-[#244535]"
-                                      :class="Array.isArray(soalAktif.jawaban_dipilih) && soalAktif.jawaban_dipilih.includes(opsi.kode_asli) ? 'bg-[#0d4a36] text-[#e9d28b]' : ''"
-                                      x-text="opsi.label_tampil"></span>
-                                <div class="space-y-2 pt-0.5 min-w-0">
-                                    <span class="block text-base font-medium" x-text="opsi.teks"></span>
-                                    <template x-if="opsi.gambar">
-                                        <img :src="opsi.gambar" class="max-h-32 rounded-lg border border-[#dce6d3] bg-white object-contain">
-                                    </template>
-                                </div>
-                            </button>
-                        </template>
-                    </div>
-                </template>
-
-                {{-- 3. BENAR / SALAH --}}
-                <template x-if="soalAktif.jenis === 'benar_salah'">
-                    <div class="space-y-4">
-                        <template x-if="soalAktif.pernyataan && soalAktif.pernyataan.length > 0">
-                            <div class="space-y-4">
-                                <template x-for="(pernyataan, pIdx) in soalAktif.pernyataan" :key="pIdx">
-                                    <div class="p-4 rounded-xl border border-[#dce6d3] bg-[#f8faf5] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                        <span class="text-sm sm:text-base font-medium text-[#193128] whitespace-pre-line"
-                                              x-text="(typeof pernyataan === 'object' && pernyataan !== null) ? (pernyataan.teks || soalAktif.pertanyaan || '') : String(pernyataan || soalAktif.pertanyaan || '')"></span>
-                                        <div class="flex gap-2 shrink-0">
-                                            <button type="button" @click="pilihBenarSalah(pIdx, 'BENAR')"
-                                                    class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition"
-                                                    :class="soalAktif.jawaban_dipilih && soalAktif.jawaban_dipilih[pIdx] === 'BENAR' ? 'bg-[#0d4a36] text-white border-[#0d4a36]' : 'bg-white border-[#d6dccf]'">BENAR</button>
-                                            <button type="button" @click="pilihBenarSalah(pIdx, 'SALAH')"
-                                                    class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition"
-                                                    :class="soalAktif.jawaban_dipilih && soalAktif.jawaban_dipilih[pIdx] === 'SALAH' ? 'bg-[#963d21] text-white border-[#963d21]' : 'bg-white border-[#d6dccf]'">SALAH</button>
-                                        </div>
-                                    </div>
-                                </template>
-                            </div>
-                        </template>
-
-                        <template x-if="!soalAktif.pernyataan || soalAktif.pernyataan.length === 0">
-                            <div class="p-4 rounded-xl border border-[#dce6d3] bg-[#f8faf5] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                <span class="text-sm sm:text-base font-medium text-[#193128] whitespace-pre-line"
-                                      x-text="soalAktif.pertanyaan || ''"></span>
-                                <div class="flex gap-2 shrink-0">
-                                    <button type="button" @click="pilihBenarSalah(0, 'BENAR')"
-                                            class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition"
-                                            :class="soalAktif.jawaban_dipilih && soalAktif.jawaban_dipilih[0] === 'BENAR' ? 'bg-[#0d4a36] text-white border-[#0d4a36]' : 'bg-white border-[#d6dccf]'">BENAR</button>
-                                    <button type="button" @click="pilihBenarSalah(0, 'SALAH')"
-                                            class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition"
-                                            :class="soalAktif.jawaban_dipilih && soalAktif.jawaban_dipilih[0] === 'SALAH' ? 'bg-[#963d21] text-white border-[#963d21]' : 'bg-white border-[#d6dccf]'">SALAH</button>
-                                </div>
-                            </div>
-                        </template>
-                    </div>
-                </template>
-
-                {{-- 4. ANGKET / KUESIONER --}}
-                <template x-if="soalAktif.jenis === 'angket'">
-                    <div class="space-y-4 py-4 text-center">
-                        <div class="flex flex-wrap justify-center gap-3">
-                            <template x-for="n in Number(soalAktif.skala)">
-                                <button type="button" @click="pilihAngket(n)"
-                                        class="h-12 w-12 rounded-xl font-bold text-base border-2 transition shadow-sm"
-                                        :class="Number(soalAktif.jawaban_dipilih) === n ? 'bg-[#0d4a36] text-[#e9d28b] border-[#0d4a36]' : 'bg-white border-[#d6dccf] hover:bg-[#f4f8ee]'"
-                                        x-text="n"></button>
+                    {{-- 1. PILIHAN GANDA STANDAR --}}
+                    <template x-if="soalAktif && soalAktif.jenis === 'pilihan_ganda'">
+                        <div class="space-y-3">
+                            <template x-for="opsi in soalAktif.opsi" :key="opsi.kode_asli">
+                                <button type="button" @click="pilihPg(opsi.kode_asli)"
+                                        class="w-full text-left flex items-start gap-3.5 rounded-xl border-2 p-4 transition"
+                                        :class="soalAktif.jawaban_dipilih === opsi.kode_asli ? 'border-[#0d4a36] bg-[#e8f4df]' : 'border-[#e1e9da] bg-white hover:bg-[#f8faf5]'">
+                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-bold bg-[#edf1ec] text-[#244535]"
+                                        :class="soalAktif.jawaban_dipilih === opsi.kode_asli ? 'bg-[#0d4a36] text-[#e9d28b]' : ''"
+                                        x-text="opsi.label_tampil"></span>
+                                    <span class="text-base font-medium pt-1" x-text="opsi.teks"></span>
+                                </button>
                             </template>
                         </div>
-                    </div>
-                </template>
+                    </template>
 
-                {{-- 5. URAIAN / ESSAY --}}
-                <template x-if="soalAktif.jenis === 'uraian'">
-                    <div class="space-y-2">
-                        <textarea x-model="soalAktif.jawaban_teks"
-                                  @input="onUraianInput(soalAktif)"
-                                  @blur="simpanUraianLangsung(soalAktif.jawaban_id, soalAktif.jawaban_teks)"
-                                  rows="6"
-                                  class="w-full rounded-xl border border-[#d6dccf] p-4 text-sm text-[#193128] select-text focus:ring-2 focus:ring-[#0d4a36] focus:outline-none"
-                                  placeholder="Tulis jawaban uraian di sini..."></textarea>
-                        <p class="text-[11px] text-[#617064]">
-                            Jawaban uraian tersimpan otomatis ke server dan dicadangkan di browser agar tetap aman saat halaman di-refresh.
-                        </p>
-                    </div>
-                </template>
+                    {{-- 2. PILIHAN GANDA KOMPLEKS --}}
+                    <template x-if="soalAktif && soalAktif.jenis === 'pg_kompleks'">
+                        <div class="space-y-3">
+                            <template x-for="opsi in soalAktif.opsi" :key="opsi.kode_asli">
+                                <button type="button" @click="pilihPgKompleks(opsi.kode_asli)"
+                                        class="w-full text-left flex items-start gap-3.5 rounded-xl border-2 p-4 transition"
+                                        :class="Array.isArray(soalAktif.jawaban_dipilih) && soalAktif.jawaban_dipilih.includes(opsi.kode_asli) ? 'border-[#0d4a36] bg-[#e8f4df]' : 'border-[#e1e9da] bg-white hover:bg-[#f8faf5]'">
+                                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-bold bg-[#edf1ec] text-[#244535]"
+                                        :class="Array.isArray(soalAktif.jawaban_dipilih) && soalAktif.jawaban_dipilih.includes(opsi.kode_asli) ? 'bg-[#0d4a36] text-[#e9d28b]' : ''"
+                                        x-text="opsi.label_tampil"></span>
+                                    <div class="space-y-2 pt-0.5 min-w-0">
+                                        <span class="block text-base font-medium" x-text="opsi.teks"></span>
+                                        <template x-if="opsi.gambar">
+                                            <img :src="opsi.gambar" class="max-h-32 rounded-lg border border-[#dce6d3] bg-white object-contain">
+                                        </template>
+                                    </div>
+                                </button>
+                            </template>
+                        </div>
+                    </template>
+
+                    {{-- 3. BENAR / SALAH --}}
+                    <template x-if="soalAktif && soalAktif.jenis === 'benar_salah'">
+                        <div class="space-y-4">
+                            <template x-if="soalAktif.pernyataan && soalAktif.pernyataan.length > 0">
+                                <div class="space-y-3">
+                                    <template x-for="(pernyataan, pIdx) in soalAktif.pernyataan" :key="pIdx">
+                                        <div class="p-4 rounded-xl border border-[#dce6d3] bg-[#f8faf5] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                            <span class="text-sm sm:text-base font-medium text-[#193128] whitespace-pre-line"
+                                                x-text="(typeof pernyataan === 'object' && pernyataan !== null) ? (pernyataan.teks || soalAktif.pertanyaan || '') : String(pernyataan || soalAktif.pertanyaan || '')"></span>
+                                            <div class="flex gap-2 shrink-0">
+                                                <button type="button" @click="pilihBenarSalah(pIdx, 'BENAR')"
+                                                        class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition"
+                                                        :class="soalAktif.jawaban_dipilih && soalAktif.jawaban_dipilih[pIdx] === 'BENAR' ? 'bg-[#0d4a36] text-white border-[#0d4a36]' : 'bg-white border-[#d6dccf]'">BENAR</button>
+                                                <button type="button" @click="pilihBenarSalah(pIdx, 'SALAH')"
+                                                        class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition"
+                                                        :class="soalAktif.jawaban_dipilih && soalAktif.jawaban_dipilih[pIdx] === 'SALAH' ? 'bg-[#963d21] text-white border-[#963d21]' : 'bg-white border-[#d6dccf]'">SALAH</button>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+
+                            <template x-if="!soalAktif.pernyataan || soalAktif.pernyataan.length === 0">
+                                <div class="p-4 rounded-xl border border-[#dce6d3] bg-[#f8faf5] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                    <span class="text-sm sm:text-base font-medium text-[#193128] whitespace-pre-line" x-text="soalAktif.pertanyaan || ''"></span>
+                                    <div class="flex gap-2 shrink-0">
+                                        <button type="button" @click="pilihBenarSalah(0, 'BENAR')"
+                                                class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition"
+                                                :class="soalAktif.jawaban_dipilih && soalAktif.jawaban_dipilih[0] === 'BENAR' ? 'bg-[#0d4a36] text-white border-[#0d4a36]' : 'bg-white border-[#d6dccf]'">BENAR</button>
+                                        <button type="button" @click="pilihBenarSalah(0, 'SALAH')"
+                                                class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition"
+                                                :class="soalAktif.jawaban_dipilih && soalAktif.jawaban_dipilih[0] === 'SALAH' ? 'bg-[#963d21] text-white border-[#963d21]' : 'bg-white border-[#d6dccf]'">SALAH</button>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+
+                    {{-- 4. ANGKET — SKALA LIKERT DENGAN LABEL PREDIKAT (TANPA BOBOT SKOR) --}}
+                    <template x-if="soalAktif && soalAktif.jenis === 'angket'">
+                        <div class="space-y-3">
+                            <template x-for="n in Number(soalAktif.skala)" :key="n">
+                                <button type="button" @click="pilihAngket(n)"
+                                        class="w-full text-left flex items-center gap-3.5 rounded-xl border-2 p-4 transition"
+                                        :class="Number(soalAktif.jawaban_dipilih) === n ? 'border-[#0d4a36] bg-[#e8f4df]' : 'border-[#e1e9da] bg-white hover:bg-[#f8faf5]'">
+                                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sm font-bold bg-[#edf1ec] text-[#244535]"
+                                          :class="Number(soalAktif.jawaban_dipilih) === n ? 'bg-[#0d4a36] text-[#e9d28b]' : ''"
+                                          x-text="n"></span>
+                                    <div class="min-w-0">
+                                        <span class="block text-base font-semibold text-[#193128]"
+                                              x-text="(soalAktif.label_skala && soalAktif.label_skala[n]) ? soalAktif.label_skala[n] : ('Pilihan ' + n)"></span>
+                                    </div>
+                                </button>
+                            </template>
+                        </div>
+                    </template>
+
+                    {{-- 5. URAIAN --}}
+                    <template x-if="soalAktif && soalAktif.jenis === 'uraian'">
+                        <div class="space-y-2">
+                            <textarea x-model="soalAktif.jawaban_teks"
+                                      @input="onUraianInput(soalAktif)"
+                                      @blur="simpanUraianLangsung(soalAktif.jawaban_id, soalAktif.jawaban_teks)"
+                                      rows="6"
+                                      class="w-full rounded-xl border border-[#d6dccf] p-4 text-sm text-[#193128] select-text focus:ring-2 focus:ring-[#0d4a36] focus:outline-none"
+                                      placeholder="Tulis jawaban uraian di sini..."></textarea>
+                            <p class="text-[11px] text-[#617064]">
+                                Jawaban uraian tersimpan otomatis ke server dan dicadangkan di browser agar tetap aman saat halaman di-refresh.
+                            </p>
+                        </div>
+                    </template>
+
+                </div>
             </div>
 
-            {{-- NAVIGASI BAWAH --}}
-            <div class="px-6 py-4 bg-[#f8faf5] border-t border-[#e1e9da] flex items-center justify-between">
+            {{-- ===== NAVIGASI BAWAH ===== --}}
+            <div class="rounded-2xl bg-[#f8faf5] border border-[#e1e9da] px-6 py-4 flex items-center justify-between">
                 <button type="button" @click="activeIndex--" :disabled="activeIndex === 0"
                         class="px-4 py-2 rounded-xl border bg-white font-bold text-xs disabled:opacity-40">Sebelumnya</button>
 
                 <label class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#fff8dd] border border-[#f0e0a8] font-bold text-xs cursor-pointer">
-                    <input type="checkbox" :checked="soalAktif.ragu_ragu" @change="toggleRagu()" class="accent-amber-600"> Ragu-ragu
+                    <input type="checkbox" :checked="soalAktif && soalAktif.ragu_ragu" @change="toggleRagu()" class="accent-amber-600"> Ragu-ragu
                 </label>
 
                 <button type="button" x-show="activeIndex < soals.length - 1" @click="activeIndex++"
@@ -334,9 +433,10 @@
                 <button type="button" x-show="activeIndex === soals.length - 1" @click="modalKonfirmasi = true"
                         class="px-5 py-2 rounded-xl bg-[#5d9f3f] text-white font-bold text-xs">Selesai Ujian</button>
             </div>
+
         </div>
 
-        {{-- NAVIGASI NOMOR (KANAN) --}}
+        {{-- ===== NAVIGASI NOMOR (KANAN) ===== --}}
         <div class="lg:col-span-4 rounded-2xl bg-white border border-[#dce6d3] p-5 shadow-sm sticky top-24">
             <h3 class="font-bold text-[#0d4a36] mb-4 pb-2 border-b">Navigasi Soal</h3>
             <div class="grid grid-cols-5 gap-2 mb-6">
@@ -348,6 +448,12 @@
                                 item.ragu_ragu ? 'bg-amber-400 border-amber-500 text-amber-950' : (isDijawab(item) ? 'bg-[#0d4a36] text-white border-[#0d4a36]' : 'bg-white')
                             ]" x-text="item.nomor"></button>
                 </template>
+            </div>
+
+            <div class="text-[11px] text-[#617064] space-y-1.5 mb-4 pb-4 border-b border-[#edf0e9]">
+                <div class="flex items-center gap-2"><span class="h-3 w-3 rounded bg-[#0d4a36]"></span> Sudah dijawab</div>
+                <div class="flex items-center gap-2"><span class="h-3 w-3 rounded bg-amber-400"></span> Ragu-ragu</div>
+                <div class="flex items-center gap-2"><span class="h-3 w-3 rounded bg-white border border-[#d6dccf]"></span> Belum dijawab</div>
             </div>
 
             <button type="button" @click="modalKonfirmasi = true"
@@ -370,9 +476,10 @@
 
 <script>
 function cbtApp() {
-    const sesiId = {{ $sesi->id }};
+    const sesiId = {{ $sesi->id ?? 0 }};
+    const isPreview = {{ $isPreview ? 'true' : 'false' }};
     const indexStorageKey = `cbt_active_index_${sesiId}`;
-    const savedIndex = localStorage.getItem(indexStorageKey);
+    const savedIndex = !isPreview ? localStorage.getItem(indexStorageKey) : null;
 
     function uraianDraftKey(jawabanId) {
         return `cbt_uraian_draft_${sesiId}_${jawabanId}`;
@@ -381,15 +488,16 @@ function cbtApp() {
     return {
         soals: @json($soalList),
         activeIndex: savedIndex !== null ? parseInt(savedIndex, 10) : 0,
-        sisaDetik: {{ (int) $sisaDetik }},
+        sisaDetik: {{ (int) ($sisaDetik ?? 3600) }},
         statusSimpan: 'saved',
         modalKonfirmasi: false,
         timerInterval: null,
         uraianTimeouts: {},
 
-        get soalAktif() { return this.soals[this.activeIndex] || this.soals[0]; },
+        get soalAktif() { return this.soals[this.activeIndex] || this.soals[0] || null; },
 
         isDijawab(item) {
+            if (!item) return false;
             if (item.jenis === 'uraian') return typeof item.jawaban_teks === 'string' && item.jawaban_teks.trim() !== '';
             if (item.jenis === 'pg_kompleks' || item.jenis === 'benar_salah') {
                 return Array.isArray(item.jawaban_dipilih) && item.jawaban_dipilih.length > 0;
@@ -402,21 +510,24 @@ function cbtApp() {
                 this.activeIndex = 0;
             }
 
-            this.soals.forEach((item) => {
-                if (item.jenis === 'uraian') {
-                    const draft = localStorage.getItem(uraianDraftKey(item.jawaban_id));
-                    if ((!item.jawaban_teks || item.jawaban_teks.trim() === '') && draft !== null && draft.trim() !== '') {
-                        item.jawaban_teks = draft;
-                        this.simpan({ jawaban_id: item.jawaban_id, jawaban_teks: draft });
-                    } else if (item.jawaban_teks) {
-                        localStorage.setItem(uraianDraftKey(item.jawaban_id), item.jawaban_teks);
+            if (!isPreview) {
+                this.soals.forEach((item) => {
+                    if (item.jenis === 'uraian') {
+                        const draft = localStorage.getItem(uraianDraftKey(item.jawaban_id));
+                        if ((!item.jawaban_teks || item.jawaban_teks.trim() === '') && draft !== null && draft.trim() !== '') {
+                            item.jawaban_teks = draft;
+                            this.simpan({ jawaban_id: item.jawaban_id, jawaban_teks: draft });
+                        } else if (item.jawaban_teks) {
+                            localStorage.setItem(uraianDraftKey(item.jawaban_id), item.jawaban_teks);
+                        }
                     }
-                }
-            });
+                });
+            }
 
             if (window.lucide) lucide.createIcons();
 
             this.$watch('activeIndex', (newVal, oldVal) => {
+                if (isPreview) return;
                 const oldSoal = this.soals[oldVal];
                 if (oldSoal && oldSoal.jenis === 'uraian') {
                     this.simpanUraianLangsung(oldSoal.jawaban_id, oldSoal.jawaban_teks);
@@ -424,39 +535,41 @@ function cbtApp() {
                 localStorage.setItem(indexStorageKey, newVal);
             });
 
-            window.addEventListener('beforeunload', () => {
-                this.soals.forEach((item) => {
-                    if (item.jenis === 'uraian') {
-                        localStorage.setItem(uraianDraftKey(item.jawaban_id), item.jawaban_teks ?? '');
+            if (!isPreview) {
+                window.addEventListener('beforeunload', () => {
+                    this.soals.forEach((item) => {
+                        if (item.jenis === 'uraian') {
+                            localStorage.setItem(uraianDraftKey(item.jawaban_id), item.jawaban_teks ?? '');
+                        }
+                    });
+
+                    if (this.soalAktif && this.soalAktif.jenis === 'uraian') {
+                        const dataKirim = JSON.stringify({
+                            sesi_id: sesiId,
+                            jawaban_id: this.soalAktif.jawaban_id,
+                            jawaban_teks: this.soalAktif.jawaban_teks ?? ''
+                        });
+                        fetch('{{ route("student.cbt.simpan-jawaban") }}', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
+                            },
+                            body: dataKirim,
+                            keepalive: true
+                        }).catch(() => {});
                     }
                 });
 
-                if (this.soalAktif && this.soalAktif.jenis === 'uraian') {
-                    const dataKirim = JSON.stringify({
-                        sesi_id: sesiId,
-                        jawaban_id: this.soalAktif.jawaban_id,
-                        jawaban_teks: this.soalAktif.jawaban_teks ?? ''
-                    });
-                    fetch('{{ route("student.cbt.simpan-jawaban") }}', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'Accept': 'application/json',
-                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content
-                        },
-                        body: dataKirim,
-                        keepalive: true
-                    }).catch(() => {});
-                }
-            });
-
-            this.timerInterval = setInterval(() => {
-                if (this.sisaDetik > 0) this.sisaDetik--;
-                else {
-                    clearInterval(this.timerInterval);
-                    this.submitFinal(true);
-                }
-            }, 1000);
+                this.timerInterval = setInterval(() => {
+                    if (this.sisaDetik > 0) this.sisaDetik--;
+                    else {
+                        clearInterval(this.timerInterval);
+                        this.submitFinal(true);
+                    }
+                }, 1000);
+            }
         },
 
         formatWaktu(detik) {
@@ -467,11 +580,13 @@ function cbtApp() {
         },
 
         async pilihPg(val) {
+            if (!this.soalAktif) return;
             this.soalAktif.jawaban_dipilih = val;
             await this.simpan({ jawaban_id: this.soalAktif.jawaban_id, jawaban_dipilih: val });
         },
 
         async pilihPgKompleks(val) {
+            if (!this.soalAktif) return;
             if (!Array.isArray(this.soalAktif.jawaban_dipilih)) {
                 this.soalAktif.jawaban_dipilih = [];
             }
@@ -491,6 +606,7 @@ function cbtApp() {
         },
 
         async pilihBenarSalah(pIdx, val) {
+            if (!this.soalAktif) return;
             if (!Array.isArray(this.soalAktif.jawaban_dipilih) && typeof this.soalAktif.jawaban_dipilih !== 'object') {
                 this.soalAktif.jawaban_dipilih = {};
             }
@@ -502,17 +618,24 @@ function cbtApp() {
         },
 
         async pilihAngket(val) {
+            if (!this.soalAktif) return;
             this.soalAktif.jawaban_dipilih = val;
             await this.simpan({ jawaban_id: this.soalAktif.jawaban_id, jawaban_dipilih: String(val) });
         },
 
         onUraianInput(item) {
             const teks = item.jawaban_teks ?? '';
-            localStorage.setItem(uraianDraftKey(item.jawaban_id), teks);
+            if (!isPreview) {
+                localStorage.setItem(uraianDraftKey(item.jawaban_id), teks);
+            }
             this.queueSaveUraian(item.jawaban_id, teks);
         },
 
         queueSaveUraian(jawabanId, teks) {
+            if (isPreview) {
+                this.statusSimpan = 'saved';
+                return;
+            }
             this.statusSimpan = 'saving';
             clearTimeout(this.uraianTimeouts[jawabanId]);
             this.uraianTimeouts[jawabanId] = setTimeout(() => {
@@ -523,17 +646,24 @@ function cbtApp() {
         simpanUraianLangsung(jawabanId, teks) {
             clearTimeout(this.uraianTimeouts[jawabanId]);
             if (jawabanId) {
-                localStorage.setItem(uraianDraftKey(jawabanId), teks ?? '');
+                if (!isPreview) {
+                    localStorage.setItem(uraianDraftKey(jawabanId), teks ?? '');
+                }
                 this.simpan({ jawaban_id: jawabanId, jawaban_teks: teks ?? '' });
             }
         },
 
         async toggleRagu() {
+            if (!this.soalAktif) return;
             this.soalAktif.ragu_ragu = !this.soalAktif.ragu_ragu;
             await this.simpan({ jawaban_id: this.soalAktif.jawaban_id, ragu_ragu: this.soalAktif.ragu_ragu ? 1 : 0 });
         },
 
         async simpan(payload) {
+            if (isPreview) {
+                this.statusSimpan = 'saved';
+                return;
+            }
             this.statusSimpan = 'saving';
             const dataKirim = {
                 sesi_id: sesiId,
@@ -568,6 +698,11 @@ function cbtApp() {
         },
 
         async submitFinal(isAuto = false) {
+            if (isPreview) {
+                this.modalKonfirmasi = false;
+                return;
+            }
+
             if (this.soalAktif && this.soalAktif.jenis === 'uraian') {
                 await this.simpan({
                     jawaban_id: this.soalAktif.jawaban_id,
