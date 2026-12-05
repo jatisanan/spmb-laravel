@@ -38,4 +38,17 @@ class GelombangPendaftaran extends Model
     {
         return $this->aktif && now()->between($this->tanggal_mulai, $this->tanggal_selesai);
     }
+
+    public function gelombangPakets()
+    {
+        return $this->hasMany(GelombangUjianPaket::class, 'gelombang_id')->orderBy('tahap_ke');
+    }
+
+    public function ujianPakets()
+    {
+        return $this->belongsToMany(UjianPaket::class, 'gelombang_ujian_pakets', 'gelombang_id', 'ujian_paket_id')
+                    ->withPivot('tahap_ke')
+                    ->orderBy('tahap_ke');
+    }
+    
 }

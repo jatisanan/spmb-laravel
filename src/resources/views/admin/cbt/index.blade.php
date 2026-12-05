@@ -14,6 +14,7 @@
     editJudul: '',
     editDeskripsi: '',
     editDurasi: 60,
+    editKategori: 'pilihan_ganda',
     editAcakSoal: true,
     editAcakOpsi: false,
     bukaTambah(jenjangId, jenjangNama) {
@@ -26,6 +27,7 @@
         this.editJudul = paket.judul;
         this.editDeskripsi = paket.deskripsi || '';
         this.editDurasi = paket.durasi_menit;
+        this.editKategori = paket.kategori_ujian ? paket.kategori_ujian : 'pilihan_ganda';
         this.editAcakSoal = !!paket.acak_soal;
         this.editAcakOpsi = !!paket.acak_opsi;
         this.modalEdit = true;
@@ -117,6 +119,15 @@
                                         </td>
                                         <td>
                                             <div class="flex items-center justify-end gap-1.5">
+                                                {{-- Tombol Preview (Pratinjau Tampilan Ujian Siswa) --}}
+                                                <a href="{{ route('admin.cbt.paket.preview', $paket) }}"
+                                                   target="_blank"
+                                                   class="inline-flex items-center gap-1 rounded-lg border border-[#d6dccf] bg-white px-2.5 py-1.5 text-xs font-bold text-[#0d4a36] hover:bg-[#f4f8ee]"
+                                                   title="Pratinjau Tampilan Ujian Siswa">
+                                                    <i data-lucide="eye" class="h-3.5 w-3.5"></i>
+                                                    Preview
+                                                </a>
+
                                                 <a href="{{ route('admin.cbt.soal.index', $paket) }}"
                                                    class="inline-flex items-center gap-1.5 rounded-lg bg-[#5d9f3f] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#4c8632]">
                                                     <i data-lucide="file-edit" class="h-3.5 w-3.5"></i>
@@ -151,6 +162,7 @@
     </div>
 
     {{-- MODAL TAMBAH PAKET (Teleport ke body agar full screen menutupi sidebar) --}}
+    {{-- MODAL TAMBAH PAKET --}}
     <template x-teleport="body">
         <div x-show="modalTambah" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-[1px] p-4">
             <div @click.away="modalTambah = false" class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-[#dce6d3]">
@@ -168,7 +180,19 @@
 
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-[#315440] mb-1">Judul Paket Soal *</label>
-                        <input type="text" name="judul" required placeholder="Contoh: Paket 1 - Tes Akademik & Diniyah" class="field-control text-sm">
+                        <input type="text" name="judul" required placeholder="Contoh: Paket 1 - Tes Akademik" class="field-control text-sm">
+                    </div>
+
+                    {{-- PILIHAN TIPE SOAL / KATEGORI UJIAN --}}
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-[#315440] mb-1">Tipe / Kategori Soal Paket *</label>
+                        <select name="kategori_ujian" required class="field-control text-sm">
+                            <option value="pilihan_ganda">Pilihan Ganda Standar</option>
+                            <option value="pg_kompleks">Pilihan Ganda Kompleks</option>
+                            <option value="benar_salah">Benar / Salah</option>
+                            <option value="angket">Angket / Kuesioner</option>
+                        </select>
+                        <p class="text-[11px] text-[#617064] mt-1">Menentukan jenis butir soal yang akan diisi dalam paket ini.</p>
                     </div>
 
                     <div>
@@ -194,7 +218,7 @@
 
                     <div class="flex justify-end gap-2 pt-3 border-t border-[#edf0e9]">
                         <button type="button" @click="modalTambah = false" class="rounded-lg border border-[#d6dccf] px-4 py-2 text-xs font-bold text-[#365143]">Batal</button>
-                        <button type="submit" class="rounded-lg bg-[#0d4a36] px-4 py-2 text-xs font-bold text-white hover:bg-[#073528]">Simpan & Isi Soal</button>
+                        <button type="submit" class="rounded-lg bg-[#0d4a36] px-4 py-2 text-xs font-bold text-white hover:bg-[#073528]">Simpan & Lanjutkan</button>
                     </div>
                 </form>
             </div>
@@ -202,6 +226,7 @@
     </template>
 
     {{-- MODAL EDIT PAKET (Teleport ke body agar full screen menutupi sidebar) --}}
+    {{-- MODAL EDIT PAKET --}}
     <template x-teleport="body">
         <div x-show="modalEdit" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-[1px] p-4">
             <div @click.away="modalEdit = false" class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-[#dce6d3]">
@@ -217,6 +242,18 @@
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-[#315440] mb-1">Judul Paket Soal *</label>
                         <input type="text" name="judul" x-model="editJudul" required class="field-control text-sm">
+                    </div>
+
+                    {{-- PILIHAN TIPE SOAL / KATEGORI UJIAN DI MODAL EDIT --}}
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-[#315440] mb-1">Tipe / Kategori Soal Paket *</label>
+                        <select name="kategori_ujian" x-model="editKategori" required class="field-control text-sm">
+                            <option value="pilihan_ganda">Pilihan Ganda Standar</option>
+                            <option value="pg_kompleks">Pilihan Ganda Kompleks</option>
+                            <option value="benar_salah">Benar / Salah</option>
+                            <option value="angket">Angket / Kuesioner</option>
+                        </select>
+                        <p class="text-[11px] text-[#617064] mt-1">Mengubah jenis butir soal yang berlaku pada paket ini.</p>
                     </div>
 
                     <div>

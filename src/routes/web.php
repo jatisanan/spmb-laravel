@@ -106,6 +106,7 @@ Route::middleware(['auth', 'admin'])
         Route::patch('/cbt/paket/{paket}', [\App\Http\Controllers\Admin\UjianPaketController::class, 'updatePaket'])->name('cbt.paket.update');
         Route::patch('/cbt/paket/{paket}/toggle', [\App\Http\Controllers\Admin\UjianPaketController::class, 'togglePaket'])->name('cbt.paket.toggle');
         Route::delete('/cbt/paket/{paket}', [\App\Http\Controllers\Admin\UjianPaketController::class, 'destroyPaket'])->name('cbt.paket.destroy');
+        Route::get('/cbt/paket/{paket}/preview', [\App\Http\Controllers\Admin\UjianPaketController::class, 'preview'])->name('cbt.paket.preview');
 
         // ---------- Hasil & Rekap Ujian CBT ----------
         Route::get('/cbt/hasil', [\App\Http\Controllers\Admin\UjianHasilController::class, 'index'])->name('cbt.hasil.index');
@@ -113,11 +114,17 @@ Route::middleware(['auth', 'admin'])
         Route::get('/cbt/hasil/{sesi}', [\App\Http\Controllers\Admin\UjianHasilController::class, 'show'])->name('cbt.hasil.show');
         Route::delete('/cbt/hasil/{sesi}/reset', [\App\Http\Controllers\Admin\UjianHasilController::class, 'reset'])->name('cbt.hasil.reset');
         
+        // ---------- Manajemen Soal (Pilihan Ganda Standar) ----------
         Route::get('/cbt/paket/{paket}/soal', [\App\Http\Controllers\Admin\UjianPaketController::class, 'showSoal'])->name('cbt.soal.index');
-        Route::post('/cbt/paket/{paket}/soal', [\App\Http\Controllers\Admin\UjianPaketController::class, 'storeSoal'])->name('cbt.soal.store');
-        Route::patch('/cbt/soal/{soal}', [\App\Http\Controllers\Admin\UjianPaketController::class, 'updateSoal'])->name('cbt.soal.update');
-        Route::delete('/cbt/soal/{soal}', [\App\Http\Controllers\Admin\UjianPaketController::class, 'destroySoal'])->name('cbt.soal.destroy');
-        
+        Route::post('/cbt/paket/{paket}/soal', [\App\Http\Controllers\Admin\Cbt\SoalPilihanGandaController::class, 'store'])->name('cbt.soal.store');
+        Route::patch('/cbt/soal/{soal}', [\App\Http\Controllers\Admin\Cbt\SoalPilihanGandaController::class, 'update'])->name('cbt.soal.update');
+        Route::delete('/cbt/soal/{soal}', [\App\Http\Controllers\Admin\Cbt\SoalPilihanGandaController::class, 'destroy'])->name('cbt.soal.destroy');
+
+        // ---------- TAMBAHKAN RUTE KHUSUS UNTUK BENAR-SALAH, PG KOMPLEKS, & ANGKET DI SINI ----------
+        Route::post('/cbt/paket/{paket}/soal/benar-salah', [\App\Http\Controllers\Admin\Cbt\SoalBenarSalahController::class, 'store'])->name('cbt.soal.benar-salah.store');
+        Route::post('/cbt/paket/{paket}/soal/pg-kompleks', [\App\Http\Controllers\Admin\Cbt\SoalPgKompleksController::class, 'store'])->name('cbt.soal.pg-kompleks.store');
+        Route::post('/cbt/paket/{paket}/soal/angket', [\App\Http\Controllers\Admin\Cbt\SoalAngketController::class, 'store'])->name('cbt.soal.angket.store');
+
         // ---------- Live Monitor Ujian CBT ----------
         Route::get('/cbt/monitor', [\App\Http\Controllers\Admin\UjianHasilController::class, 'monitor'])->name('cbt.monitor');
         Route::get('/cbt/monitor/data', [\App\Http\Controllers\Admin\UjianHasilController::class, 'monitorData'])->name('cbt.monitor.data');
@@ -125,6 +132,10 @@ Route::middleware(['auth', 'admin'])
         Route::post('/cbt/monitor/buka-massal', [\App\Http\Controllers\Admin\UjianHasilController::class, 'bukaUjianMassal'])->name('cbt.monitor.buka-massal');
         Route::get('/cbt/monitor/list-data', [\App\Http\Controllers\Admin\UjianHasilController::class, 'monitorListData'])->name('cbt.monitor.list-data');
         Route::post('/cbt/monitor/buka-satuan/{pendaftaran}', [\App\Http\Controllers\Admin\UjianHasilController::class, 'bukaSatuan'])->name('cbt.monitor.buka-satuan');
+        
+        // ---------- Pengaturan Multi-Paket Per Gelombang ----------
+        Route::post('/cbt/gelombang/{gelombang}/paket', [\App\Http\Controllers\Admin\Cbt\GelombangUjianPaketController::class, 'store'])->name('cbt.gelombang-paket.store');
+        Route::delete('/cbt/gelombang-paket/{gelombangPaket}', [\App\Http\Controllers\Admin\Cbt\GelombangUjianPaketController::class, 'destroy'])->name('cbt.gelombang-paket.destroy');
         
         // ---------- Info Pembayaran ----------
         Route::get('/info-pembayaran', [\App\Http\Controllers\Admin\InfoPembayaranController::class, 'index'])->name('info-pembayaran.index');

@@ -12,6 +12,7 @@ class UjianPaket extends Model
     protected $fillable = [
         'jenjang_id',
         'judul',
+        'kategori_ujian', // <-- TAMBAHKAN BARIS INI
         'deskripsi',
         'durasi_menit',
         'acak_soal',
@@ -43,9 +44,6 @@ class UjianPaket extends Model
         return $this->hasMany(UjianSesi::class);
     }
 
-    /**
-     * Helper otomatis: apakah paket ini untuk SMA (5 opsi A-E) atau SMP (4 opsi A-D)
-     */
     public function isSma(): bool
     {
         return str_contains(strtolower($this->jenjang?->nama ?? ''), 'sma');
@@ -54,5 +52,25 @@ class UjianPaket extends Model
     public function daftarOpsi(): array
     {
         return $this->isSma() ? ['A', 'B', 'C', 'D', 'E'] : ['A', 'B', 'C', 'D'];
+    }
+
+    public function soalsPgKompleks()
+    {
+        return $this->hasMany(UjianSoalPgKompleks::class, 'ujian_paket_id');
+    }
+
+    public function soalsBenarSalah()
+    {
+        return $this->hasMany(UjianSoalBenarSalah::class, 'ujian_paket_id');
+    }
+
+    public function soalsAngket()
+    {
+        return $this->hasMany(UjianSoalAngket::class, 'ujian_paket_id');
+    }
+
+    public function gelombangPakets()
+    {
+        return $this->hasMany(GelombangUjianPaket::class, 'ujian_paket_id');
     }
 }

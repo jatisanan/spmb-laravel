@@ -1,0 +1,191 @@
+@extends('layouts.admin')
+
+@section('title', 'Kelola Angket — ' . $paket->judul)
+@section('page-title', $paket->judul)
+@section('page-subtitle', 'Jenjang ' . $paket->jenjang->nama . ' • Tipe Soal: Angket / Kuesioner Sikap')
+
+@section('content')
+<div x-data="{
+    modalEditSoal: false,
+    editUrl: '',
+    editSoal: {},
+    bukaEditSoal(soal, url) {
+        this.editSoal = Object.assign({}, soal);
+        this.editUrl = url;
+        this.modalEditSoal = true;
+    }
+}" class="space-y-6">
+
+    {{-- Top Navigation Bar --}}
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <a href="{{ route('admin.cbt.index') }}"
+           class="inline-flex items-center gap-2 rounded-xl border border-[#d6dccf] bg-white px-4 py-2 text-xs font-bold text-[#0d4a36] hover:bg-[#f4f8ee]">
+            <i data-lucide="arrow-left" class="h-4 w-4"></i> Kembali ke Daftar Paket
+        </a>
+        <span class="rounded-xl bg-[#0d4a36] px-3.5 py-2 text-xs font-bold text-white">
+            Total Pertanyaan: <span class="text-[#d8ae45]">{{ $paket->soals->count() }}</span>
+        </span>
+    </div>
+
+    @if ($errors->any())
+        <div class="rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-xs text-rose-800 space-y-1">
+            @foreach ($errors->all() as $err)
+                <p>• {{ $err }}</p>
+            @endforeach
+        </div>
+    @endif
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {{-- FORM TAMBAH ANGKET --}}
+        <div class="lg:col-span-5 rounded-2xl border border-[#dce6d3] bg-white p-5 shadow-sm lg:sticky lg:top-24" x-data="{ skala: '4' }">
+            <div class="border-b border-[#edf0e9] pb-3 mb-4 flex items-center justify-between">
+                <h2 class="display-font text-base font-bold text-[#0d4a36]">Tambah Pernyataan Angket</h2>
+                <span class="rounded-full bg-purple-100 px-2.5 py-0.5 text-[11px] font-bold text-purple-800">Skala Sikap</span>
+            </div>
+
+            <form method="POST" action="{{ route('admin.cbt.soal.angket.store', $paket) }}" enctype="multipart/form-data" class="space-y-3.5">
+                @csrf
+                <div>
+                    <label class="block text-xs font-bold text-[#315440] mb-1">Pernyataan / Indikator Sikap *</label>
+                    <textarea name="pertanyaan" rows="3" required placeholder="Contoh: Saya memiliki motivasi tinggi untuk belajar membaca Al-Qur'an..." class="field-control text-sm">{{ old('pertanyaan') }}</textarea>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-[#315440] mb-1">Gambar Pendukung (Opsional, Maks 2MB)</label>
+                    <input type="file" name="gambar" accept="image/*" class="block w-full text-xs text-[#365143] file:mr-3 file:rounded-lg file:border-0 file:bg-[#eef5e9] file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-[#0d4a36] hover:file:bg-[#dce6d3]">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-[#315440] mb-1">Model Skala Penilaian</label>
+                    <select name="bobot_nilai" x-model="skala" class="field-control text-sm font-bold">
+                        <option value="4">Skala 4 (Sangat Setuju s.d Tidak Setuju)</option>
+                        <option value="5">Skala 5 (Sangat Setuju s.d Sangat Tidak Setuju)</option>
+                    </select>
+                    <p class="text-[11px] text-[#617064] mt-1">Menentukan rentang skor pilihan respons peserta.</p>
+                </div>
+
+                {{-- PRATINJAU DINAMIS BERDASARKAN SKALA YANG DIPILIH --}}
+                <div class="rounded-xl border border-purple-100 bg-purple-50/50 p-3 text-xs text-purple-900 space-y-1">
+                    <p class="font-bold">Pratinjau Opsi Respons Siswa:</p>
+                    <p class="text-[11px] text-purple-700" x-show="skala === '4'">
+                        1. Sangat Tidak Setuju • 2. Tidak Setuju • 3. Setuju • 4. Sangat Setuju
+                    </p>
+                    <p class="text-[11px] text-purple-700" x-show="skala === '5'" x-cloak>
+                        1. Sangat Tidak Setuju • 2. Tidak Setuju • 3. Netral • 4. Setuju • 5. Sangat Setuju
+                    </p>
+                </div>
+
+                <button type="submit" class="w-full rounded-xl bg-[#0d4a36] py-2.5 text-sm font-bold text-white hover:bg-[#073528] transition flex items-center justify-center gap-2">
+                    <i data-lucide="plus" class="h-4 w-4 text-[#d8ae45]"></i> Simpan Pernyataan Angket
+                </button>
+            </form>
+        </div>
+
+        {{-- DAFTAR ANGKET --}}
+        <div class="lg:col-span-7 space-y-4">
+            @if ($paket->soals->isEmpty())
+                <div class="rounded-2xl border border-dashed border-[#c5d4b8] bg-white p-10 text-center">
+                    <i data-lucide="list-tree" class="mx-auto h-10 w-10 text-[#8fa389] mb-2"></i>
+                    <p class="font-bold text-[#0d4a36]">Belum ada pernyataan angket di paket ini</p>
+                    <p class="text-xs text-[#617064] mt-1">Gunakan formulir di sebelah kiri untuk menambahkan indikator kuesioner.</p>
+                </div>
+            @else
+                @foreach ($paket->soals as $idx => $soal)
+                    <div class="rounded-2xl border border-[#dce6d3] bg-white p-5 shadow-sm space-y-3">
+                        <div class="flex items-start justify-between gap-3 border-b border-[#edf0e9] pb-3">
+                            <div class="flex items-center gap-2">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0d4a36] text-xs font-bold text-white">{{ $idx + 1 }}</span>
+                                <span class="rounded-full bg-purple-100 px-2.5 py-0.5 text-[11px] font-bold text-purple-800">
+                                    Skala Likert (1 - {{ $soal->bobot_nilai ?? 4 }})
+                                </span>
+                            </div>
+
+                            <div class="flex items-center gap-1.5">
+                                <button type="button"
+                                        @click='bukaEditSoal(@json($soal), "{{ route('admin.cbt.soal.update', $soal) }}")'
+                                        class="rounded-lg border border-[#d6dccf] px-2.5 py-1 text-xs font-semibold text-[#365143] hover:bg-[#f4f8ee]">
+                                    Edit
+                                </button>
+                                <form method="POST" action="{{ route('admin.cbt.soal.destroy', $soal) }}" onsubmit="return confirm('Hapus pernyataan ini?')">
+                                    @csrf @method('DELETE')
+                                    <button type="submit" class="rounded-lg border border-[#f2c1ae] px-2.5 py-1 text-xs font-semibold text-[#963d21] hover:bg-[#fff0ea]">Hapus</button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div class="text-sm text-[#193128] whitespace-pre-line leading-relaxed">{{ $soal->pertanyaan }}</div>
+
+                        @if ($soal->gambar)
+                            <div>
+                                <img src="{{ asset('storage/' . $soal->gambar) }}" alt="Gambar Angket" class="max-h-52 rounded-xl border border-[#dce6d3]">
+                            </div>
+                        @endif
+
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs pt-1">
+                            <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]">
+                                <span class="block font-bold text-[#0d4a36]">Skor 1</span> Sangat Tidak Setuju
+                            </div>
+                            <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]">
+                                <span class="block font-bold text-[#0d4a36]">Skor 2</span> Tidak Setuju
+                            </div>
+                            <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]">
+                                <span class="block font-bold text-[#0d4a36]">Skor 3</span> Setuju
+                            </div>
+                            <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]">
+                                <span class="block font-bold text-[#0d4a36]">Skor 4</span> Sangat Setuju
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+            @endif
+        </div>
+    </div>
+
+    {{-- MODAL EDIT SOAL ANGKET --}}
+    <template x-teleport="body">
+        <div x-show="modalEditSoal" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-[1px] p-4 overflow-y-auto">
+            <div @click.away="modalEditSoal = false" class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-[#dce6d3] my-8">
+                <div class="flex items-center justify-between border-b border-[#edf0e9] pb-3 mb-4">
+                    <h3 class="display-font text-lg font-bold text-[#0d4a36]">Edit Pernyataan Angket</h3>
+                    <button type="button" @click="modalEditSoal = false" class="p-1 text-gray-400 hover:text-gray-700"><i data-lucide="x" class="h-5 w-5"></i></button>
+                </div>
+
+                <form method="POST" :action="editUrl" enctype="multipart/form-data" class="space-y-4">
+                    @csrf
+                    @method('PATCH')
+
+                    <div>
+                        <label class="block text-xs font-bold text-[#315440] mb-1">Pernyataan / Indikator Sikap *</label>
+                        <textarea name="pertanyaan" rows="3" x-model="editSoal.pertanyaan" required class="field-control text-sm"></textarea>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-[#315440] mb-1">Ganti Gambar Pendukung (Opsional)</label>
+                        <input type="file" name="gambar" accept="image/*" class="block w-full text-xs text-[#365143]">
+                        <template x-if="editSoal.gambar">
+                            <label class="mt-1.5 inline-flex items-center gap-2 text-xs text-[#963d21] cursor-pointer">
+                                <input type="checkbox" name="hapus_gambar" value="1">
+                                Hapus gambar yang terpasang saat ini
+                            </label>
+                        </template>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-[#315440] mb-1">Model Skala Penilaian</label>
+                        <select name="bobot_nilai" x-model="editSoal.bobot_nilai" class="field-control text-sm font-bold">
+                            <option value="4">Skala 4 (Sangat Setuju s.d Tidak Setuju)</option>
+                            <option value="5">Skala 5 (Sangat Setuju s.d Sangat Tidak Setuju)</option>
+                        </select>
+                    </div>
+
+                    <div class="flex justify-end gap-2 pt-3 border-t border-[#edf0e9]">
+                        <button type="button" @click="modalEditSoal = false" class="rounded-lg border border-[#d6dccf] px-4 py-2 text-xs font-bold text-[#365143]">Batal</button>
+                        <button type="submit" class="rounded-lg bg-[#0d4a36] px-4 py-2 text-xs font-bold text-white hover:bg-[#073528]">Simpan Perubahan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </template>
+
+</div>
+@endsection

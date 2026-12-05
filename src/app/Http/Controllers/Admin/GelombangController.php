@@ -5,10 +5,25 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\GelombangPendaftaran;
 use App\Models\Jenjang;
+use App\Models\UjianPaket; // <-- Tambahkan import UjianPaket
 use Illuminate\Http\Request;
 
 class GelombangController extends Controller
 {
+    // Jika Anda memiliki method index atau show untuk menampilkan detail gelombang:
+    public function show(GelombangPendaftaran $gelombang)
+    {
+        // Muat relasi gelombangPakets beserta paketnya
+        $gelombang->load(['jenjang', 'gelombangPakets.paket']);
+
+        // Ambil semua paket ujian yang aktif sesuai jenjang gelombang ini (atau semua paket)
+        $paketTersedia = UjianPaket::where('jenjang_id', $gelombang->jenjang_id)
+            ->where('aktif', true)
+            ->get();
+
+        return view('admin.gelombang.show', compact('gelombang', 'paketTersedia'));
+    }
+
     /**
      * Simpan gelombang baru.
      */
@@ -50,15 +65,12 @@ class GelombangController extends Controller
             'tanggal_selesai.after_or_equal' => 'Tanggal selesai harus setelah atau sama dengan tanggal mulai.',
         ]);
 
-        // Checkbox: kalau tidak dicentang, tidak ada di request
         $validated['aktif'] = $request->boolean('aktif');
 
-        // Catatan: kosong → null (biar konsisten)
         if (empty($validated['catatan'])) {
             $validated['catatan'] = null;
         }
 
-        // Tanggal ujian: kosong → null
         if (empty($validated['tanggal_ujian'])) {
             $validated['tanggal_ujian'] = null;
         }
@@ -73,7 +85,6 @@ class GelombangController extends Controller
      */
     public function destroy(GelombangPendaftaran $gelombang)
     {
-        // Cek apakah ada pendaftar di gelombang ini
         if ($gelombang->pendaftarans()->exists()) {
             return back()->with('error', 'Tidak bisa hapus gelombang yang sudah memiliki pendaftar.');
         }

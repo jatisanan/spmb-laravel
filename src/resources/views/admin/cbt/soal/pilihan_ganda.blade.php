@@ -1,8 +1,8 @@
 @extends('layouts.admin')
 
-@section('title', 'Kelola Soal — ' . $paket->judul)
+@section('title', 'Kelola Soal Pilihan Ganda — ' . $paket->judul)
 @section('page-title', $paket->judul)
-@section('page-subtitle', 'Jenjang ' . $paket->jenjang->nama . ' • Durasi ' . $paket->durasi_menit . ' Menit • Mode ' . ($isSma ? '5 Opsi (A–E)' : '4 Opsi (A–D)'))
+@section('page-subtitle', 'Jenjang ' . $paket->jenjang->nama . ' • Tipe Soal: Pilihan Ganda Standar (' . ($isSma ? '5 Opsi A–E' : '4 Opsi A–D') . ')')
 
 @section('content')
 <div x-data="{
@@ -41,10 +41,10 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
 
-        {{-- KOLOM KIRI: FORM TAMBAH SOAL BARU --}}
+        {{-- KOLOM KIRI: FORM TAMBAH SOAL PILIHAN GANDA --}}
         <div class="lg:col-span-5 rounded-2xl border border-[#dce6d3] bg-white p-5 shadow-sm lg:sticky lg:top-24">
             <div class="border-b border-[#edf0e9] pb-3 mb-4 flex items-center justify-between">
-                <h2 class="display-font text-base font-bold text-[#0d4a36]">Tambah Soal Baru</h2>
+                <h2 class="display-font text-base font-bold text-[#0d4a36]">Tambah Soal Pilihan Ganda</h2>
                 <span class="rounded-full bg-[#e8f4df] px-2.5 py-0.5 text-[11px] font-bold text-[#175b31]">
                     Opsi {{ $isSma ? 'A - E' : 'A - D' }}
                 </span>
@@ -189,12 +189,12 @@
         </div>
     </div>
 
-    {{-- MODAL EDIT SOAL (Teleport ke body agar full screen menutupi sidebar) --}}
+    {{-- MODAL EDIT SOAL --}}
     <template x-teleport="body">
         <div x-show="modalEditSoal" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-[1px] p-4 overflow-y-auto">
             <div @click.away="modalEditSoal = false" class="w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl border border-[#dce6d3] my-8 max-h-[90vh] overflow-y-auto">
                 <div class="flex items-center justify-between border-b border-[#edf0e9] pb-3 mb-4">
-                    <h3 class="display-font text-lg font-bold text-[#0d4a36]">Edit Butir Soal</h3>
+                    <h3 class="display-font text-lg font-bold text-[#0d4a36]">Edit Butir Soal Pilihan Ganda</h3>
                     <button type="button" @click="modalEditSoal = false" class="p-1 text-gray-400 hover:text-gray-700"><i data-lucide="x" class="h-5 w-5"></i></button>
                 </div>
 
