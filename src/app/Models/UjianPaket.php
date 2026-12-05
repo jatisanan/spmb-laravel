@@ -69,6 +69,11 @@ class UjianPaket extends Model
         return $this->hasMany(UjianSoalAngket::class, 'ujian_paket_id');
     }
 
+    public function soalUraians()
+    {
+        return $this->hasMany(UjianSoalUraian::class, 'ujian_paket_id');
+    }
+
     public function gelombangPakets()
     {
         return $this->hasMany(GelombangUjianPaket::class, 'ujian_paket_id');

@@ -146,9 +146,16 @@ class UjianHasilController extends Controller
 
     public function monitorListData(Request $request)
     {
-        $query = \App\Models\Pendaftaran::with(['jenjang', 'ujianSesi.jawabans.soal'])
-            ->where('status_verifikasi', 'Terverifikasi')
-            ->whereIn('status_ujian', ['Terjadwal', 'Ujian Dibuka', 'Sudah Ujian']);
+        $query = \App\Models\Pendaftaran::with(['jenjang', 'gelombang.gelombangPakets.paket', 'ujianSesis.paket'])
+            ->where('status_ujian', '!=', 'Belum Dijadwalkan');
+
+        if ($request->filled('q')) {
+            $q = $request->q;
+            $query->where(function($sub) use ($q) {
+                $sub->where('nama_lengkap', 'like', "%{$q}%")
+                    ->orWhere('nomor_pendaftaran', 'like', "%{$q}%");
+            });
+        }
 
         if ($request->filled('jenjang_id')) {
             $query->where('jenjang_id', $request->jenjang_id);
@@ -158,79 +165,59 @@ class UjianHasilController extends Controller
             $query->where('status_ujian', $request->status_ujian);
         }
 
-        if ($request->filled('q')) {
-            $search = $request->q;
-            $query->where(function ($q) use ($search) {
-                $q->where('nama_lengkap', 'like', "%{$search}%")
-                  ->orWhere('nomor_pendaftaran', 'like', "%{$search}%");
-            });
-        }
+        $pendaftars = $query->latest()->get();
 
-        $pendaftrans = $query->orderBy('nama_lengkap')->get()->map(function ($p) {
-            $sesi = $p->ujianSesi;
-            $statusUjian = $p->status_ujian;
+        $data = $pendaftars->map(function ($p) {
+            // Ambil sesi-sesi ujian yang sedang/sudah dikerjakan peserta
+            $sesis = $p->ujianSesis;
+            
+            // Total ringkasan dari semua sesi paket yang dikerjakan
+            $totalBenar = $sesis->sum('jumlah_benar');
+            $totalSalah = $sesis->sum('jumlah_salah');
+            $totalKosong = $sesis->sum('jumlah_kosong');
+            
+            // Rata-rata skor dari seluruh tahap paket ujian
+            $avgSkor = $sesis->count() > 0 ? $sesis->avg('skor_akhir') : 0;
+            $skorFormatted = $avgSkor > 0 ? number_format($avgSkor, 1, '.', '') . '%' : '—';
 
-            $badgeClass = 'bg-gray-100 text-gray-700';
-            if ($statusUjian === 'Ujian Dibuka') $badgeClass = 'bg-amber-100 text-amber-800';
-            elseif ($statusUjian === 'Sudah Ujian') $badgeClass = 'bg-emerald-100 text-emerald-800';
-            elseif ($statusUjian === 'Terjadwal') $badgeClass = 'bg-blue-100 text-blue-800';
-
-            // Inisialisasi default rincian
-            $terjawab = 0;
-            $totalSoal = 0;
-            $benar = 0;
-            $salah = 0;
-            $kosong = 0;
-            $skor = $sesi?->status === 'selesai' ? $sesi->skor_akhir : '—';
-
-            if ($sesi) {
-                $totalSoal = $sesi->jawabans->count();
-                $terjawab  = $sesi->jawabans->whereNotNull('jawaban_dipilih')->where('jawaban_dipilih', '!=', '')->count();
-
-                if ($sesi->status === 'selesai') {
-                    $benar  = $sesi->jumlah_benar;
-                    $salah  = $sesi->jumlah_salah;
-                    $kosong = $sesi->jumlah_kosong;
-                } else {
-                    // Hitung sementara secara live saat sedang ujian
-                    foreach ($sesi->jawabans as $jwb) {
-                        $soal = $jwb->soal ?? (object) ($jwb->snapshot_soal ?? []);
-                        $kunci = $soal->kunci_jawaban ?? null;
-
-                        if (empty($jwb->jawaban_dipilih)) {
-                            $kosong++;
-                        } elseif ($kunci && strtoupper($jwb->jawaban_dipilih) === strtoupper($kunci)) {
-                            $benar++;
-                        } else {
-                            $salah++;
-                        }
-                    }
-                }
-            }
+            // Hitung total soal dari seluruh sesi jawaban
+            $totalSoal = $sesis->sum(fn($s) => $s->jawabans->count());
+            $terjawab = $sesis->sum(fn($s) => $s->jawabans->filter(function($j) {
+                $snapshot = $j->snapshot_soal ?? [];
+                $jenis = $snapshot['jenis'] ?? 'pilihan_ganda';
+                if ($jenis === 'uraian') return !empty($j->jawaban_teks);
+                if (in_array($jenis, ['pg_kompleks', 'benar_salah'])) return !empty(json_decode($j->jawaban_dipilih, true));
+                return !empty($j->jawaban_dipilih);
+            })->count());
 
             return [
-                'id'                 => $p->id,
-                'sesi_id'            => $sesi?->id,
-                'nama'               => $p->nama_lengkap,
-                'nomor_pendaftaran'  => $p->nomor_pendaftaran,
-                'jenjang'            => $p->jenjang?->nama ?? '—',
-                'status_ujian'       => $statusUjian,
-                'badge_class'        => $badgeClass,
-                'terjawab'           => $terjawab,
-                'total_soal'         => $totalSoal,
-                'benar'              => $benar,
-                'salah'              => $salah,
-                'kosong'             => $kosong,
-                'skor'               => $skor,
-                'url_detail'         => $sesi ? route('admin.cbt.hasil.show', $sesi) : null,
-                'url_buka_satuan'    => route('admin.cbt.monitor.buka-satuan', $p),
+                'id' => $p->id,
+                'nama' => $p->nama_lengkap,
+                'nomor_pendaftaran' => $p->nomor_pendaftaran,
+                'jenjang' => $p->jenjang->nama ?? '-',
+                'status_ujian' => $p->status_ujian,
+                'badge_class' => $p->status_ujian === 'Sudah Ujian' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800',
+                'total_soal' => $totalSoal,
+                'terjawab' => $terjawab,
+                'benar' => $totalBenar,
+                'salah' => $totalSalah,
+                'kosong' => $totalKosong,
+                'skor' => $p->nilai_ujian ?? $skorFormatted,
+                'url_buka_satuan' => route('admin.cbt.monitor.buka-satuan', $p),
+                'url_detail' => route('admin.pendaftaran.show', $p),
+                // Informasi tahapan paket yang dikerjakan
+                'sesis' => $sesis->map(fn($s) => [
+                    'paket' => $s->judul_paket_snapshot,
+                    'status' => $s->status,
+                    'skor' => $s->skor_akhir
+                ])
             ];
         });
 
         return response()->json([
-            'timestamp' => now()->format('H:i:s'),
-            'total'     => $pendaftrans->count(),
-            'data'      => $pendaftrans,
+            'data' => $data,
+            'total' => $data->count(),
+            'timestamp' => now()->format('H:i:s')
         ]);
     }
 

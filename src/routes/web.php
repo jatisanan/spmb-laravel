@@ -3,7 +3,7 @@
 use App\Http\Controllers\WelcomeController;
 use App\Http\Controllers\PendaftaranController;
 use App\Http\Controllers\ProfileController;
-use App\Http\Controllers\Student\CbtUjianController; // <-- 1. DITAMBAHKAN
+use App\Http\Controllers\Student\CbtUjianController; 
 use Illuminate\Support\Facades\Route;
 
 // ============ PUBLIK ============
@@ -130,6 +130,14 @@ Route::middleware(['auth', 'admin'])
         Route::patch('/cbt/soal/pg-kompleks/{soal}', [\App\Http\Controllers\Admin\Cbt\SoalPgKompleksController::class, 'update'])->name('cbt.soal.pg-kompleks.update');
         Route::delete('/cbt/soal/pg-kompleks/{soal}', [\App\Http\Controllers\Admin\Cbt\SoalPgKompleksController::class, 'destroy'])->name('cbt.soal.pg-kompleks.destroy');
 
+        // ---------- Manajemen Soal (Uraian) ----------
+        Route::prefix('cbt/paket/{paket}/soal-uraian')->name('cbt.soal.uraian.')->group(function () {
+            Route::get('/', [\App\Http\Controllers\Admin\Cbt\SoalUraianController::class, 'index'])->name('index');
+            Route::post('/', [\App\Http\Controllers\Admin\Cbt\SoalUraianController::class, 'store'])->name('store');
+            Route::patch('/{soalUraian}', [\App\Http\Controllers\Admin\Cbt\SoalUraianController::class, 'update'])->name('update');
+            Route::delete('/{soalUraian}', [\App\Http\Controllers\Admin\Cbt\SoalUraianController::class, 'destroy'])->name('destroy');
+        });
+
         // ---------- Manajemen Soal (Angket) ----------
         Route::post('/cbt/paket/{paket}/soal/angket', [\App\Http\Controllers\Admin\Cbt\SoalAngketController::class, 'store'])->name('cbt.soal.angket.store');
         Route::patch('/cbt/soal/angket/{soal}', [\App\Http\Controllers\Admin\Cbt\SoalAngketController::class, 'update'])->name('cbt.soal.angket.update');
@@ -171,10 +179,10 @@ Route::middleware(['auth', 'student'])
         Route::post('/pembayaran/upload', [\App\Http\Controllers\Student\PembayaranController::class, 'uploadBukti'])->name('pembayaran.upload');
 
         // Kartu Ujian
-        Route::get('/kartu', [\App\Http\Controllers\Student\KartuController::class, 'index'])->name('kartu.index'); // Halaman Preview
-        Route::get('/kartu/download', [\App\Http\Controllers\Student\KartuController::class, 'download'])->name('kartu.download'); // Proses PDF
+        Route::get('/kartu', [\App\Http\Controllers\Student\KartuController::class, 'index'])->name('kartu.index'); 
+        Route::get('/kartu/download', [\App\Http\Controllers\Student\KartuController::class, 'download'])->name('kartu.download'); 
 
-        // ── Ujian CBT ── (2 & 3. PLACEHOLDER DIGANTI DENGAN ROUTE CBT)
+        // ── Ujian CBT ──
         Route::prefix('ujian-cbt')->name('cbt.')->group(function () {
             Route::get('/', [CbtUjianController::class, 'lobby'])->name('lobby');
             Route::post('/mulai', [CbtUjianController::class, 'mulai'])->name('mulai');

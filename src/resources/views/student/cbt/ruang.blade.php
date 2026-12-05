@@ -42,48 +42,59 @@
     $defaultOpsi = $isSma ? ['A', 'B', 'C', 'D', 'E'] : ['A', 'B', 'C', 'D'];
 
     $soalList = $jawabans->map(function ($jwb, $loopIdx) use ($defaultOpsi) {
-        $soal = $jwb->soal;
-        $opsiTexts = [
-            'A' => $soal->opsi_a,
-            'B' => $soal->opsi_b,
-            'C' => $soal->opsi_c,
-            'D' => $soal->opsi_d,
-            'E' => $soal->opsi_e,
-        ];
-        $opsiImages = [
-            'A' => $soal->gambar_opsi_a ? asset('storage/' . $soal->gambar_opsi_a) : null,
-            'B' => $soal->gambar_opsi_b ? asset('storage/' . $soal->gambar_opsi_b) : null,
-            'C' => $soal->gambar_opsi_c ? asset('storage/' . $soal->gambar_opsi_c) : null,
-            'D' => $soal->gambar_opsi_d ? asset('storage/' . $soal->gambar_opsi_d) : null,
-            'E' => $soal->gambar_opsi_e ? asset('storage/' . $soal->gambar_opsi_e) : null,
-        ];
+        $snapshot = $jwb->snapshot_soal ?? [];
+        $jenisSoal = $snapshot['jenis'] ?? 'pilihan_ganda';
+        $soalModel = $jwb->soal;
 
-        $urutanOpsi = is_array($jwb->urutan_opsi) && !empty($jwb->urutan_opsi)
-            ? $jwb->urutan_opsi
-            : $defaultOpsi;
+        $gambarSoalPath = $snapshot['gambar'] ?? ($soalModel->gambar ?? $soalModel->gambar_soal ?? null);
 
-        $opsiTampil = [];
-        $hurufLabels = ['A', 'B', 'C', 'D', 'E'];
-        foreach ($urutanOpsi as $idx => $kodeAsli) {
-            if (!empty($opsiTexts[$kodeAsli]) || !empty($opsiImages[$kodeAsli])) {
-                $opsiTampil[] = [
-                    'label_tampil' => $hurufLabels[$idx] ?? $kodeAsli,
-                    'kode_asli'    => $kodeAsli,
-                    'teks'         => $opsiTexts[$kodeAsli],
-                    'gambar'       => $opsiImages[$kodeAsli],
-                ];
+        $dataOpsiTampil = [];
+
+        if ($jenisSoal === 'pilihan_ganda') {
+            $opsiTexts = [
+                'A' => $snapshot['opsi_a'] ?? ($soalModel->opsi_a ?? null),
+                'B' => $snapshot['opsi_b'] ?? ($soalModel->opsi_b ?? null),
+                'C' => $snapshot['opsi_c'] ?? ($soalModel->opsi_c ?? null),
+                'D' => $snapshot['opsi_d'] ?? ($soalModel->opsi_d ?? null),
+                'E' => $snapshot['opsi_e'] ?? ($soalModel->opsi_e ?? null),
+            ];
+            $urutanOpsi = is_array($jwb->urutan_opsi) && !empty($jwb->urutan_opsi)
+                ? $jwb->urutan_opsi
+                : $defaultOpsi;
+
+            $hurufLabels = ['A', 'B', 'C', 'D', 'E'];
+            foreach ($urutanOpsi as $idx => $kodeAsli) {
+                if (!empty($opsiTexts[$kodeAsli])) {
+                    $dataOpsiTampil[] = [
+                        'label_tampil' => $hurufLabels[$idx] ?? $kodeAsli,
+                        'kode_asli'    => $kodeAsli,
+                        'teks'         => $opsiTexts[$kodeAsli],
+                    ];
+                }
             }
         }
 
-        $gambarSoalPath = $soal->gambar ?? $soal->gambar_soal ?? null;
+        // Parse jawaban terpilih jika multi-select (PG Kompleks / Checkbox)
+        $jawabanDipilih = $jwb->jawaban_dipilih;
+        if ($jenisSoal === 'pg_kompleks' || $jenisSoal === 'benar_salah') {
+            if (is_string($jawabanDipilih) && str_starts_with($jawabanDipilih, '[')) {
+                $jawabanDipilih = json_decode($jawabanDipilih, true) ?? [];
+            } elseif (!is_array($jawabanDipilih)) {
+                $jawabanDipilih = $jawabanDipilih ? [$jawabanDipilih] : [];
+            }
+        }
 
         return [
             'jawaban_id'      => $jwb->id,
             'nomor'           => $jwb->nomor_urut ?? ($loopIdx + 1),
-            'pertanyaan'      => $soal->pertanyaan,
+            'jenis'           => $jenisSoal,
+            'pertanyaan'      => $snapshot['pertanyaan'] ?? ($soalModel->pertanyaan ?? ''),
             'gambar_soal'     => $gambarSoalPath ? asset('storage/' . $gambarSoalPath) : null,
-            'opsi'            => $opsiTampil,
-            'jawaban_dipilih' => $jwb->jawaban_dipilih,
+            'opsi'            => $dataOpsiTampil,
+            'pernyataan'      => $snapshot['pernyataan'] ?? [], // Untuk Benar/Salah atau Angket
+            'skala'           => $snapshot['skala'] ?? 5,       // Untuk Angket
+            'jawaban_dipilih' => $jawabanDipilih,
+            'jawaban_teks'    => $jwb->jawaban_teks ?? '',     // Untuk Uraian
             'ragu_ragu'       => (bool) $jwb->ragu_ragu,
         ];
     })->values();
@@ -117,7 +128,7 @@
                         <span class="text-emerald-300 font-semibold">✓ Tersimpan otomatis</span>
                     </template>
                     <template x-if="statusSimpan === 'error'">
-                        <span class="text-rose-300 font-semibold">! Gagal simpan, klik ulang jawaban</span>
+                        <span class="text-rose-300 font-semibold">! Gagal simpan</span>
                     </template>
                 </div>
 
@@ -141,16 +152,11 @@
                     <span class="inline-flex items-center justify-center rounded-lg bg-[#0d4a36] px-3.5 py-1.5 text-xs font-extrabold uppercase tracking-wide text-white shadow-sm">
                         Soal No. <span class="ml-1 text-[#e9d28b]" x-text="soalAktif.nomor"></span>
                     </span>
-                    <span class="text-xs font-medium text-[#617064]">dari <strong class="text-[#0d4a36]" x-text="soals.length"></strong> soal</span>
+                    <span class="text-xs font-semibold text-[#617064] uppercase tracking-wider" x-text="formatJenisSoal(soalAktif.jenis)"></span>
                 </div>
-
-                <span class="sm:hidden text-[11px] font-bold"
-                      :class="statusSimpan === 'saving' ? 'text-amber-600' : (statusSimpan === 'error' ? 'text-red-600' : 'text-emerald-700')"
-                      x-text="statusSimpan === 'saving' ? 'Menyimpan...' : (statusSimpan === 'error' ? 'Gagal simpan' : '✓ Tersimpan')">
-                </span>
             </div>
 
-            {{-- Isi Pertanyaan --}}
+            {{-- Isi Pertanyaan & Pilihan Berdasarkan Tipe Soal --}}
             <div class="p-5 sm:p-8">
                 <template x-if="soalAktif.gambar_soal">
                     <div class="mb-5 p-2 rounded-xl border border-[#dce6d3] bg-[#f8faf5] inline-block">
@@ -162,32 +168,106 @@
                      x-text="soalAktif.pertanyaan">
                 </div>
 
-                {{-- Pilihan Jawaban --}}
-                <div class="space-y-3">
-                    <template x-for="opsi in soalAktif.opsi" :key="opsi.kode_asli">
-                        <button type="button"
-                                @click="pilihJawaban(opsi.kode_asli)"
-                                class="w-full text-left flex items-start gap-3.5 rounded-xl border-2 p-3.5 sm:p-4 transition-all group"
-                                :class="soalAktif.jawaban_dipilih === opsi.kode_asli
-                                    ? 'border-[#0d4a36] bg-[#e8f4df] shadow-sm'
-                                    : 'border-[#e1e9da] bg-white hover:border-[#5d9f3f] hover:bg-[#f8faf5]'">
-                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-extrabold transition"
-                                  :class="soalAktif.jawaban_dipilih === opsi.kode_asli
-                                      ? 'bg-[#0d4a36] text-[#e9d28b] shadow-sm'
-                                      : 'bg-[#edf1ec] text-[#244535] group-hover:bg-[#dce6d3]'"
-                                  x-text="opsi.label_tampil">
-                            </span>
-                            <div class="pt-1 space-y-2 flex-1 min-w-0">
-                                <template x-if="opsi.teks">
+                {{-- 1. PILIHAN GANDA STANDAR --}}
+                <template x-if="soalAktif.jenis === 'pilihan_ganda'">
+                    <div class="space-y-3">
+                        <template x-for="opsi in soalAktif.opsi" :key="opsi.kode_asli">
+                            <button type="button"
+                                    @click="pilihPg(opsi.kode_asli)"
+                                    class="w-full text-left flex items-start gap-3.5 rounded-xl border-2 p-3.5 sm:p-4 transition-all group"
+                                    :class="soalAktif.jawaban_dipilih === opsi.kode_asli
+                                        ? 'border-[#0d4a36] bg-[#e8f4df] shadow-sm'
+                                        : 'border-[#e1e9da] bg-white hover:border-[#5d9f3f] hover:bg-[#f8faf5]'">
+                                <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-extrabold transition"
+                                      :class="soalAktif.jawaban_dipilih === opsi.kode_asli
+                                          ? 'bg-[#0d4a36] text-[#e9d28b] shadow-sm'
+                                          : 'bg-[#edf1ec] text-[#244535] group-hover:bg-[#dce6d3]'"
+                                      x-text="opsi.label_tampil">
+                                </span>
+                                <div class="pt-1 flex-1 min-w-0">
                                     <span class="block text-sm sm:text-base text-[#193128] leading-6 whitespace-pre-line font-medium" x-text="opsi.teks"></span>
-                                </template>
-                                <template x-if="opsi.gambar">
-                                    <img :src="opsi.gambar" alt="Gambar Pilihan" class="max-h-44 rounded-lg border border-[#dce6d3] bg-white p-1 object-contain">
-                                </template>
+                                </div>
+                            </button>
+                        </template>
+                    </div>
+                </template>
+
+                {{-- 2. PG KOMPLEKS (Multi-Select Checkbox) --}}
+                <template x-if="soalAktif.jenis === 'pg_kompleks'">
+                    <div class="space-y-3">
+                        <p class="text-xs font-semibold text-[#617064] italic mb-2">* Pilih lebih dari satu jawaban yang benar.</p>
+                        <template x-for="opsi in soalAktif.opsi" :key="opsi.kode_asli">
+                            <label class="w-full text-left flex items-start gap-3.5 rounded-xl border-2 p-3.5 sm:p-4 transition-all cursor-pointer"
+                                   :class="Array.isArray(soalAktif.jawaban_dipilih) && soalAktif.jawaban_dipilih.includes(opsi.kode_asli)
+                                       ? 'border-[#0d4a36] bg-[#e8f4df] shadow-sm'
+                                       : 'border-[#e1e9da] bg-white hover:border-[#5d9f3f] hover:bg-[#f8faf5]'">
+                                <input type="checkbox"
+                                       :value="opsi.kode_asli"
+                                       :checked="Array.isArray(soalAktif.jawaban_dipilih) && soalAktif.jawaban_dipilih.includes(opsi.kode_asli)"
+                                       @change="togglePgKompleks(opsi.kode_asli)"
+                                       class="mt-1 h-4 w-4 rounded accent-[#0d4a36]">
+                                <div class="flex-1 min-w-0">
+                                    <span class="font-bold text-sm text-[#0d4a36] mr-2" x-text="opsi.label_tampil + '.'"></span>
+                                    <span class="text-sm sm:text-base text-[#193128] font-medium" x-text="opsi.teks"></span>
+                                </div>
+                            </label>
+                        </template>
+                    </div>
+                </template>
+
+                {{-- 3. BENAR / SALAH --}}
+                <template x-if="soalAktif.jenis === 'benar_salah'">
+                    <div class="space-y-4">
+                        <template x-for="(pernyataan, pIdx) in soalAktif.pernyataan" :key="pIdx">
+                            <div class="p-4 rounded-xl border border-[#dce6d3] bg-[#f8faf5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="text-sm font-medium text-[#193128] flex-1">
+                                    <span class="font-bold text-[#0d4a36] mr-2" x-text="(pIdx + 1) + '.'"></span>
+                                    <span x-text="pernyataan.teks || pernyataan"></span>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    <button type="button" @click="pilihBenarSalah(pIdx, 'B')"
+                                            class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition"
+                                            :class="soalAktif.jawaban_dipilih && soalAktif.jawaban_dipilih[pIdx] === 'B' ? 'bg-[#0d4a36] border-[#0d4a36] text-white' : 'bg-white border-[#d6dccf] text-[#244535] hover:bg-[#f4f8ee]'">
+                                        BENAR
+                                    </button>
+                                    <button type="button" @click="pilihBenarSalah(pIdx, 'S')"
+                                            class="px-4 py-2 rounded-lg text-xs font-bold border-2 transition"
+                                            :class="soalAktif.jawaban_dipilih && soalAktif.jawaban_dipilih[pIdx] === 'S' ? 'bg-[#963d21] border-[#963d21] text-white' : 'bg-white border-[#d6dccf] text-[#244535] hover:bg-[#f4f8ee]'">
+                                        SALAH
+                                    </button>
+                                </div>
                             </div>
-                        </button>
-                    </template>
-                </div>
+                        </template>
+                    </div>
+                </template>
+
+                {{-- 4. URAIAN --}}
+                <template x-if="soalAktif.jenis === 'uraian'">
+                    <div>
+                        <textarea x-model="soalAktif.jawaban_teks"
+                                  @input.debounce.750ms="simpanUraian()"
+                                  rows="6"
+                                  class="w-full rounded-xl border border-[#d6dccf] bg-white p-4 text-sm text-[#193128] focus:border-[#0d4a36] focus:ring-1 focus:ring-[#0d4a36]"
+                                  placeholder="Tuliskan jawaban uraian Anda di sini..."></textarea>
+                    </div>
+                </template>
+
+                {{-- 5. ANGKET / SKALA LIKERT --}}
+                <template x-if="soalAktif.jenis === 'angket'">
+                    <div class="space-y-3">
+                        <div class="flex flex-wrap items-center justify-center gap-3 py-4">
+                            <template x-for="n in Number(soalAktif.skala || 5)">
+                                <button type="button"
+                                        @click="pilihAngket(n)"
+                                        class="h-12 w-12 rounded-xl font-bold text-sm border-2 transition flex items-center justify-center shadow-sm"
+                                        :class="Number(soalAktif.jawaban_dipilih) === n ? 'bg-[#0d4a36] border-[#0d4a36] text-[#e9d28b] scale-105' : 'bg-white border-[#d6dccf] text-[#244535] hover:bg-[#f4f8ee]'"
+                                        x-text="n">
+                                </button>
+                            </template>
+                        </div>
+                        <p class="text-center text-xs text-[#617064]">Pilih skala dari 1 hingga <span x-text="soalAktif.skala || 5"></span> sesuai dengan penilaian Anda.</p>
+                    </div>
+                </template>
             </div>
 
             {{-- Footer Navigasi Sebelumnya / Ragu-Ragu / Selanjutnya --}}
@@ -244,7 +324,7 @@
                                 activeIndex === idx ? 'ring-2 ring-[#d8ae45] ring-offset-2' : '',
                                 item.ragu_ragu
                                     ? 'bg-amber-400 border-amber-500 text-amber-950'
-                                    : (item.jawaban_dipilih
+                                    : (isSudahDijawab(item)
                                         ? 'bg-[#0d4a36] border-[#0d4a36] text-white'
                                         : 'bg-white border-[#d6dccf] text-[#244535] hover:bg-[#f4f8ee]')
                             ]"
@@ -303,10 +383,6 @@
                         <span class="text-[#617064]">Belum Dijawab</span>
                         <span class="font-bold text-rose-700" x-text="(soals.length - jumlahDijawab) + ' Soal'"></span>
                     </div>
-                    <div class="flex justify-between" x-show="jumlahRagu > 0">
-                        <span class="text-[#617064]">Masih Ragu-ragu</span>
-                        <span class="font-bold text-amber-700" x-text="jumlahRagu + ' Soal'"></span>
-                    </div>
                 </div>
 
                 <p class="text-xs text-[#617064] leading-5 text-center">
@@ -347,10 +423,28 @@ function cbtApp() {
             return this.soals[this.activeIndex];
         },
         get jumlahDijawab() {
-            return this.soals.filter(s => s.jawaban_dipilih !== null && s.jawaban_dipilih !== '').length;
+            return this.soals.filter(s => this.isSudahDijawab(s)).length;
         },
-        get jumlahRagu() {
-            return this.soals.filter(s => s.ragu_ragu).length;
+
+        isSudahDijawab(item) {
+            if (item.jenis === 'uraian') {
+                return item.jawaban_teks !== null && item.jawaban_teks.trim() !== '';
+            }
+            if (item.jenis === 'pg_kompleks' || item.jenis === 'benar_salah') {
+                return Array.isArray(item.jawaban_dipilih) && item.jawaban_dipilih.length > 0 && item.jawaban_dipilih.some(v => v !== null && v !== '');
+            }
+            return item.jawaban_dipilih !== null && item.jawaban_dipilih !== '';
+        },
+
+        formatJenisSoal(jenis) {
+            const map = {
+                'pilihan_ganda': 'Pilihan Ganda',
+                'pg_kompleks': 'Pilihan Ganda Kompleks',
+                'benar_salah': 'Benar / Salah',
+                'uraian': 'Soal Uraian',
+                'angket': 'Angket / Kuesioner'
+            };
+            return map[jenis] || 'Soal Ujian';
         },
 
         init() {
@@ -381,12 +475,58 @@ function cbtApp() {
             if (this.activeIndex < this.soals.length - 1) this.activeIndex++;
         },
 
-        async pilihJawaban(kodeAsli) {
+        async pilihPg(kodeAsli) {
             const current = this.soalAktif;
             current.jawaban_dipilih = kodeAsli;
             await this.kirimKeServer({
                 jawaban_id: current.jawaban_id,
                 jawaban_dipilih: kodeAsli
+            });
+        },
+
+        async togglePgKompleks(kodeAsli) {
+            const current = this.soalAktif;
+            if (!Array.isArray(current.jawaban_dipilih)) {
+                current.jawaban_dipilih = [];
+            }
+            const idx = current.jawaban_dipilih.indexOf(kodeAsli);
+            if (idx > -1) {
+                current.jawaban_dipilih.splice(idx, 1);
+            } else {
+                current.jawaban_dipilih.push(kodeAsli);
+            }
+            await this.kirimKeServer({
+                jawaban_id: current.jawaban_id,
+                jawaban_dipilih: JSON.stringify(current.jawaban_dipilih)
+            });
+        },
+
+        async pilihBenarSalah(pIdx, val) {
+            const current = this.soalAktif;
+            if (!Array.isArray(current.jawaban_dipilih)) {
+                current.jawaban_dipilih = {};
+            }
+            current.jawaban_dipilih[pIdx] = val;
+            await this.kirimKeServer({
+                jawaban_id: current.jawaban_id,
+                jawaban_dipilih: JSON.stringify(current.jawaban_dipilih)
+            });
+        },
+
+        async simpanUraian() {
+            const current = this.soalAktif;
+            await this.kirimKeServer({
+                jawaban_id: current.jawaban_id,
+                jawaban_teks: current.jawaban_teks
+            });
+        },
+
+        async pilihAngket(val) {
+            const current = this.soalAktif;
+            current.jawaban_dipilih = val;
+            await this.kirimKeServer({
+                jawaban_id: current.jawaban_id,
+                jawaban_dipilih: String(val)
             });
         },
 

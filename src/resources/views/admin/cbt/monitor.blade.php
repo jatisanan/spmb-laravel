@@ -120,7 +120,18 @@
                                 <span class="inline-block rounded bg-[#eef5e9] px-2 py-0.5 text-[10px] font-bold uppercase text-[#0d4a36]" x-text="item.jenjang"></span>
                             </td>
                             <td>
-                                <span class="status-chip" :class="item.status_ujian === 'Ujian Dibuka' ? 'bg-emerald-100 text-emerald-800 font-extrabold ring-1 ring-emerald-300' : item.badge_class" x-text="item.status_ujian"></span>
+                                <span class="status-chip mb-1 inline-block" :class="item.status_ujian === 'Ujian Dibuka' ? 'bg-emerald-100 text-emerald-800 font-extrabold ring-1 ring-emerald-300' : item.badge_class" x-text="item.status_ujian"></span>
+                                
+                                {{-- Badge Tahapan Paket yang Sedang/Sudah Dikerjakan --}}
+                                <div class="flex flex-wrap gap-1 mt-1">
+                                    <template x-for="s in item.sesis">
+                                        <span class="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold border"
+                                            :class="s.status === 'selesai' ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-amber-50 border-amber-200 text-amber-700'">
+                                            <span x-text="s.paket"></span>: 
+                                            <span class="font-bold" x-text="s.status === 'selesai' ? (s.skor + '%') : 'Sedang Ujian'"></span>
+                                        </span>
+                                    </template>
+                                </div>
                             </td>
                             <td class="text-center font-mono text-xs font-bold text-[#0d4a36]">
                                 <span x-text="item.terjawab"></span>/<span x-text="item.total_soal"></span>

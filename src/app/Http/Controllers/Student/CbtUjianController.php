@@ -18,7 +18,15 @@ class CbtUjianController extends Controller
     private function getValidPendaftaran()
     {
         return auth()->user()->pendaftaran()
-            ->with(['jenjang', 'gelombang.gelombangPakets.paket.soals', 'ujianSesis'])
+            ->with([
+                'jenjang', 
+                'gelombang.gelombangPakets.paket.soals', 
+                'gelombang.gelombangPakets.paket.soalPgKompleks',
+                'gelombang.gelombangPakets.paket.soalBenarSalah',
+                'gelombang.gelombangPakets.paket.soalAngkets',
+                'gelombang.gelombangPakets.paket.soalUraians', 
+                'ujianSesis'
+            ])
             ->first();
     }
 
@@ -42,30 +50,27 @@ class CbtUjianController extends Controller
             return redirect()->route('student.dashboard')->with('error', 'Data gelombang pendaftaran tidak ditemukan.');
         }
 
-        // Ambil daftar paket ujian berdasarkan gelombang, diurutkan per tahap
-        $gelombangPakets = $gelombang->gelombangPakets()->with('paket.soals')->get();
+        // Ambil daftar paket ujian berdasarkan gelombang, diurutkan per tahap (termasuk soal uraian)
+        $gelombangPakets = $gelombang->gelombangPakets()->with(['paket.soals', 'paket.soalUraians'])->get();
 
         if ($gelombangPakets->isEmpty()) {
             return redirect()->route('student.dashboard')->with('error', 'Belum ada paket ujian yang diatur untuk gelombang ini.');
         }
 
-        // Petakan status tiap tahap paket untuk ditampilkan di view lobby
         $daftarTahap = [];
         $tahapSebelumnyaSelesai = true;
 
         foreach ($gelombangPakets as $gp) {
             $paket = $gp->paket;
-            // Cari sesi ujian milik peserta untuk paket ini
             $sesi = $pendaftaran->ujianSesis->where('ujian_paket_id', $paket->id)->first();
 
-            $status = 'terkunci'; // terkunci, tersedia, sedang_ujian, selesai
+            $status = 'terkunci';
 
             if ($sesi) {
                 if ($sesi->status === 'selesai') {
                     $status = 'selesai';
                 } elseif ($sesi->status === 'sedang_ujian') {
                     $status = 'sedang_ujian';
-                    // Jika ada yang sedang ujian, tahap sebelumnya otomatis dianggap terbuka/aktif
                     $tahapSebelumnyaSelesai = false; 
                 }
             } elseif ($tahapSebelumnyaSelesai) {
@@ -79,13 +84,11 @@ class CbtUjianController extends Controller
                 'status'          => $status,
             ];
 
-            // Jika tahap ini belum selesai, maka tahap berikutnya harus dikunci
             if (! $sesi || $sesi->status !== 'selesai') {
                 $tahapSebelumnyaSelesai = false;
             }
         }
 
-        // Cek apakah ada sesi yang sedang aktif, jika ya langsung lempar ke ruang ujian
         $sesiAktif = $pendaftaran->ujianSesis->where('status', 'sedang_ujian')->first();
         if ($sesiAktif) {
             return redirect()->route('student.cbt.ruang', ['sesi' => $sesiAktif->id]);
@@ -95,7 +98,7 @@ class CbtUjianController extends Controller
     }
 
     /**
-     * Memulai sesi ujian untuk paket tertentu (berdasarkan tahap)
+     * Memulai sesi ujian untuk paket tertentu (menggabungkan soal pilihan ganda & uraian)
      */
     public function mulai(Request $request): RedirectResponse
     {
@@ -110,10 +113,9 @@ class CbtUjianController extends Controller
 
         $paketId = $request->input('ujian_paket_id');
 
-        // Validasi apakah paket ini memang bagian dari gelombang peserta
         $gelombangPaket = GelombangUjianPaket::where('gelombang_id', $pendaftaran->gelombang_id)
             ->where('ujian_paket_id', $paketId)
-            ->with('paket.soals')
+            ->with(['paket.soals', 'paket.soalUraians'])
             ->first();
 
         if (! $gelombangPaket) {
@@ -122,11 +124,12 @@ class CbtUjianController extends Controller
 
         $paket = $gelombangPaket->paket;
 
-        if ($paket->soals->isEmpty()) {
+        // Pastikan paket memiliki setidaknya salah satu jenis soal (PG atau Uraian)
+        if ($paket->soals->isEmpty() && $paket->soalUraians->isEmpty()) {
             return back()->with('error', 'Paket soal ini belum memiliki butir pertanyaan.');
         }
 
-        // Validasi berurutan: Cek apakah tahap sebelumnya sudah selesai
+        // Validasi berurutan tahap sebelumnya
         $tahapSebelumnya = GelombangUjianPaket::where('gelombang_id', $pendaftaran->gelombang_id)
             ->where('tahap_ke', '<', $gelombangPaket->tahap_ke)
             ->get();
@@ -138,7 +141,6 @@ class CbtUjianController extends Controller
             }
         }
 
-        // Cek apakah sesi untuk paket ini sudah ada
         $sesi = $pendaftaran->ujianSesis->where('ujian_paket_id', $paket->id)->first();
         if ($sesi) {
             if ($sesi->status === 'selesai') {
@@ -150,11 +152,34 @@ class CbtUjianController extends Controller
         $isSma = str_contains(strtolower($pendaftaran->jenjang->nama ?? ''), 'sma');
         $opsiDasar = $isSma ? ['A', 'B', 'C', 'D', 'E'] : ['A', 'B', 'C', 'D'];
 
-        $soals = $paket->acak_soal
-            ? $paket->soals->shuffle()->values()
-            : $paket->soals->sortBy('urutan')->values();
+        // Gabungkan soal pilihan ganda dan soal uraian (jika ada)
+        $semuaSoal = collect();
 
-        DB::transaction(function () use ($pendaftaran, $paket, $soals, $opsiDasar) {
+        foreach ($paket->soals as $soal) {
+            $semuaSoal->push(['jenis' => 'pilihan_ganda', 'model' => $soal, 'urutan' => $soal->urutan ?? 0]);
+        }
+        // 2. PG Kompleks
+        foreach ($paket->soalPgKompleks as $soal) {
+            $semuaSoal->push(['jenis' => 'pg_kompleks', 'model' => $soal, 'urutan' => $soal->urutan ?? 0]);
+        }
+        // 3. Benar / Salah
+        foreach ($paket->soalBenarSalah as $soal) {
+            $semuaSoal->push(['jenis' => 'benar_salah', 'model' => $soal, 'urutan' => $soal->urutan ?? 0]);
+        }
+        // 4. Angket
+        foreach ($paket->soalAngkets as $soal) {
+            $semuaSoal->push(['jenis' => 'angket', 'model' => $soal, 'urutan' => $soal->urutan ?? 0]);
+        }
+        // 5. Uraian
+        foreach ($paket->soalUraians as $soal) {
+            $semuaSoal->push(['jenis' => 'uraian', 'model' => $soal, 'urutan' => $soal->urutan ?? 999]);
+        }
+
+        $soalsFinal = $paket->acak_soal
+            ? $semuaSoal->shuffle()->values()
+            : $semuaSoal->sortBy('urutan')->values();
+
+        DB::transaction(function () use ($pendaftaran, $paket, $soalsFinal, $opsiDasar) {
             $mulai = now();
             $selesaiSeharusnya = $mulai->copy()->addMinutes($paket->durasi_menit);
 
@@ -167,28 +192,46 @@ class CbtUjianController extends Controller
                 'status'                   => 'sedang_ujian',
             ]);
 
-            foreach ($soals as $index => $soal) {
-                $urutanOpsi = $opsiDasar;
-                if ($paket->acak_opsi) {
-                    shuffle($urutanOpsi);
+            foreach ($soalsFinal as $index => $item) {
+                $isUraian = $item['jenis'] === 'uraian';
+                $model = $item['model'];
+
+                $urutanOpsi = null;
+                $snapshot = [];
+
+                if (! $isUraian) {
+                    $urutanOpsi = $opsiDasar;
+                    if ($paket->acak_opsi) {
+                        shuffle($urutanOpsi);
+                    }
+                    $snapshot = [
+                        'jenis'         => 'pilihan_ganda',
+                        'pertanyaan'    => $model->pertanyaan,
+                        'opsi_a'        => $model->opsi_a,
+                        'opsi_b'        => $model->opsi_b,
+                        'opsi_c'        => $model->opsi_c,
+                        'opsi_d'        => $model->opsi_d,
+                        'opsi_e'        => $model->opsi_e ?? null,
+                        'kunci_jawaban' => $model->kunci_jawaban,
+                        'bobot_nilai'   => $model->bobot_nilai ?? 1,
+                    ];
+                } else {
+                    $snapshot = [
+                        'jenis'       => 'uraian',
+                        'pertanyaan'  => $model->pertanyaan,
+                        'bobot_nilai' => $model->bobot_nilai ?? 1,
+                    ];
                 }
 
                 UjianJawaban::create([
                     'ujian_sesi_id'   => $sesi->id,
-                    'ujian_soal_id'   => $soal->id,
-                    'snapshot_soal'   => [
-                        'pertanyaan'    => $soal->pertanyaan,
-                        'opsi_a'        => $soal->opsi_a,
-                        'opsi_b'        => $soal->opsi_b,
-                        'opsi_c'        => $soal->opsi_c,
-                        'opsi_d'        => $soal->opsi_d,
-                        'opsi_e'        => $soal->opsi_e,
-                        'kunci_jawaban' => $soal->kunci_jawaban,
-                        'bobot_nilai'   => $soal->bobot_nilai,
-                    ],
+                    'ujian_soal_id'   => $isUraian ? null : $model->id,
+                    // Jika Anda memiliki kolom tambahan untuk relasi soal uraian, sesuaikan di sini (misal: 'ujian_soal_uraian_id' => $isUraian ? $model->id : null)
+                    'snapshot_soal'   => $snapshot,
                     'nomor_urut'      => $index + 1,
                     'urutan_opsi'     => $urutanOpsi,
                     'jawaban_dipilih' => null,
+                    'jawaban_teks'    => null, // Kolom untuk menyimpan jawaban uraian berupa teks
                     'ragu_ragu'       => false,
                 ]);
             }
@@ -218,7 +261,6 @@ class CbtUjianController extends Controller
                 ->first();
         }
 
-        // Jika tidak ada parameter sesi, ambil sesi yang sedang aktif
         if (! $sesi) {
             $sesi = UjianSesi::with(['paket', 'jawabans.soal'])
                 ->where('pendaftaran_id', $pendaftaran->id)
@@ -247,7 +289,7 @@ class CbtUjianController extends Controller
     }
 
     /**
-     * Auto-save jawaban & status ragu-ragu via AJAX.
+     * Auto-save jawaban (Pilihan Ganda & Uraian) & status ragu-ragu via AJAX.
      */
     public function simpanJawaban(Request $request): JsonResponse
     {
@@ -272,7 +314,8 @@ class CbtUjianController extends Controller
 
         $validated = $request->validate([
             'jawaban_id'      => ['required', 'integer'],
-            'jawaban_dipilih' => ['nullable', 'in:A,B,C,D,E'],
+            'jawaban_dipilih' => ['nullable', 'string'],
+            'jawaban_teks'    => ['nullable', 'string'],
             'ragu_ragu'       => ['nullable', 'boolean'],
         ]);
 
@@ -283,6 +326,9 @@ class CbtUjianController extends Controller
         $updateData = [];
         if ($request->has('jawaban_dipilih')) {
             $updateData['jawaban_dipilih'] = $validated['jawaban_dipilih'];
+        }
+        if ($request->has('jawaban_teks')) {
+            $updateData['jawaban_teks'] = $validated['jawaban_teks'];
         }
         if ($request->has('ragu_ragu')) {
             $updateData['ragu_ragu'] = (bool) $validated['ragu_ragu'];
@@ -297,7 +343,7 @@ class CbtUjianController extends Controller
     }
 
     /**
-     * Submit final ujian & koreksi otomatis per paket.
+     * Submit final ujian & koreksi otomatis.
      */
     public function selesai(Request $request): RedirectResponse|JsonResponse
     {
@@ -325,11 +371,11 @@ class CbtUjianController extends Controller
 
         return redirect()
             ->route('student.cbt.lobby')
-            ->with('success', 'Paket ujian berhasil diselesaikan. Silakan lanjutkan tahap berikutnya jika ada.');
+            ->with('success', 'Paket ujian berhasil diselesaikan.');
     }
 
     /**
-     * Mesin Koreksi Otomatis & Cek Kelengkapan Tahap.
+     * Mesin Koreksi Otomatis.
      */
     private function prosesSelesaiUjian(UjianSesi $sesi, $pendaftaran): void
     {
@@ -344,11 +390,18 @@ class CbtUjianController extends Controller
 
             foreach ($sesi->jawabans as $jwb) {
                 $snapshot = $jwb->snapshot_soal;
-                $kunci = $snapshot['kunci_jawaban'] ?? ($jwb->soal->kunci_jawaban ?? null);
-                $bobotSoal = $snapshot['bobot_nilai'] ?? ($jwb->soal->bobot_nilai ?? 1);
-
+                $jenis = $snapshot['jenis'] ?? 'pilihan_ganda';
+                $bobotSoal = $snapshot['bobot_nilai'] ?? 1;
                 $bobot = max(1, (int) $bobotSoal);
                 $totalBobot += $bobot;
+
+                // Jika soal uraian, secara otomatis dianggap kosong/belum dinilai sampai dikoreksi manual oleh admin
+                if ($jenis === 'uraian') {
+                    $kosong++;
+                    continue;
+                }
+
+                $kunci = $snapshot['kunci_jawaban'] ?? null;
 
                 if (empty($jwb->jawaban_dipilih)) {
                     $kosong++;
@@ -373,15 +426,12 @@ class CbtUjianController extends Controller
                 'skor_akhir'    => $skorAkhir,
             ]);
 
-            // Cek apakah seluruh paket dalam gelombang sudah selesai dikerjakan semua
             $totalPaketGelombang = GelombangUjianPaket::where('gelombang_id', $pendaftaran->gelombang_id)->count();
             $totalSesiSelesai = UjianSesi::where('pendaftaran_id', $pendaftaran->id)
                 ->where('status', 'selesai')
                 ->count();
 
-            // Jika semua tahap paket sudah selesai, ubah status pendaftaran menjadi 'Sudah Ujian'
             if ($totalPaketGelombang > 0 && $totalSesiSelesai >= $totalPaketGelombang) {
-                // Hitung rata-rata atau ambil total skor akhir (bisa disesuaikan)
                 $avgSkor = UjianSesi::where('pendaftaran_id', $pendaftaran->id)->avg('skor_akhir');
                 $nilaiFormatted = fmod($avgSkor, 1) == 0
                     ? (string) (int) $avgSkor
