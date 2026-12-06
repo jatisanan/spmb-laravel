@@ -46,9 +46,9 @@
                 </div>
 
                 <div class="rounded-xl bg-[#f8faf5] border border-[#e1e9da] p-3.5">
-                    <p class="text-[10px] font-bold uppercase tracking-wider text-[#617064]">Jenjang Pilihan</p>
+                    <p class="text-[10px] font-bold uppercase tracking-wider text-[#617064]">Jenjang & Metode</p>
                     <p class="text-sm font-bold text-[#0d4a36] mt-0.5">{{ $pendaftaran->jenjang->nama ?? '-' }}</p>
-                    <p class="text-xs text-[#617064]">Selesaikan tahapan ujian secara berurutan.</p>
+                    <p class="text-xs text-[#617064]">CBT Bertahap • Selesaikan berurutan.</p>
                 </div>
             </div>
 
@@ -77,7 +77,6 @@
                             $sesi = $item['sesi'];
                             $status = $item['status'];
 
-                            // Hitung total seluruh soal dari berbagai relasi kategori
                             $totalSoal = ($paket->soals?->count() ?? 0)
                                        + ($paket->soalsPgKompleks?->count() ?? 0)
                                        + ($paket->soalsBenarSalah?->count() ?? 0)
@@ -90,7 +89,7 @@
                             @elseif($status === 'sedang_ujian') bg-amber-50/60 border-amber-300 shadow-sm
                             @elseif($status === 'tersedia') bg-white border-[#0d4a36] shadow-sm
                             @else bg-gray-50 border-gray-200 opacity-75 @endif">
-                            
+
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                 <div>
                                     <div class="flex items-center gap-2">

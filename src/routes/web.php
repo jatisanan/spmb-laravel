@@ -115,6 +115,7 @@ Route::middleware(['auth', 'admin'])
         Route::get('/cbt/hasil/{pendaftaran}', [\App\Http\Controllers\Admin\UjianHasilController::class, 'show'])->name('cbt.hasil.show');
         Route::post('/cbt/hasil/{sesi}/nilai-uraian', [\App\Http\Controllers\Admin\UjianHasilController::class, 'simpanNilaiUraian'])->name('cbt.hasil.simpan-nilai-uraian');
         Route::delete('/cbt/hasil/{sesi}/reset', [\App\Http\Controllers\Admin\UjianHasilController::class, 'reset'])->name('cbt.hasil.reset');
+        Route::post('/cbt/hasil/{pendaftaran}/nilai-eksternal', [\App\Http\Controllers\Admin\UjianHasilController::class, 'simpanNilaiEksternal'])->name('cbt.hasil.simpan-nilai-eksternal');
 
         // ---------- Manajemen Soal (Pilihan Ganda Standar) ----------
         Route::get('/cbt/paket/{paket}/soal', [\App\Http\Controllers\Admin\UjianPaketController::class, 'showSoal'])->name('cbt.soal.index');
@@ -164,34 +165,38 @@ Route::middleware(['auth', 'admin'])
         Route::patch('/info-pembayaran/{gelombang}', [\App\Http\Controllers\Admin\InfoPembayaranController::class, 'update'])->name('info-pembayaran.update');
     });
 
-// ============ STUDENT ============
-Route::middleware(['auth', 'student'])
-    ->prefix('santri')
-    ->name('student.')
-    ->group(function () {
-        Route::get('/dashboard', [\App\Http\Controllers\Student\DashboardController::class, 'index'])->name('dashboard');
-        Route::post('/dashboard/upload-foto', [\App\Http\Controllers\Student\DashboardController::class, 'uploadFoto'])->name('dashboard.upload-foto');
-        
-        // ── Form Pendaftaran ──
-        Route::get('/pendaftaran', [\App\Http\Controllers\Student\PendaftaranStudentController::class, 'create'])->name('pendaftaran.create');
-        Route::post('/pendaftaran', [\App\Http\Controllers\Student\PendaftaranStudentController::class, 'store'])->name('pendaftaran.store');
+    // ============ STUDENT ============
+    Route::middleware(['auth', 'student'])
+        ->prefix('santri')
+        ->name('student.')
+        ->group(function () {
+            Route::get('/dashboard', [\App\Http\Controllers\Student\DashboardController::class, 'index'])->name('dashboard');
+            Route::post('/dashboard/upload-foto', [\App\Http\Controllers\Student\DashboardController::class, 'uploadFoto'])->name('dashboard.upload-foto');
 
-        // Pembayaran
-        Route::get('/pembayaran', [\App\Http\Controllers\Student\PembayaranController::class, 'index'])->name('pembayaran.index');
-        Route::post('/pembayaran/upload', [\App\Http\Controllers\Student\PembayaranController::class, 'uploadBukti'])->name('pembayaran.upload');
+            // ── Form Pendaftaran ──
+            Route::get('/pendaftaran', [\App\Http\Controllers\Student\PendaftaranStudentController::class, 'create'])->name('pendaftaran.create');
+            Route::post('/pendaftaran', [\App\Http\Controllers\Student\PendaftaranStudentController::class, 'store'])->name('pendaftaran.store');
 
-        // Kartu Ujian
-        Route::get('/kartu', [\App\Http\Controllers\Student\KartuController::class, 'index'])->name('kartu.index'); 
-        Route::get('/kartu/download', [\App\Http\Controllers\Student\KartuController::class, 'download'])->name('kartu.download'); 
+            // Pembayaran
+            Route::get('/pembayaran', [\App\Http\Controllers\Student\PembayaranController::class, 'index'])->name('pembayaran.index');
+            Route::post('/pembayaran/upload', [\App\Http\Controllers\Student\PembayaranController::class, 'uploadBukti'])->name('pembayaran.upload');
 
-        // ── Ujian CBT ──
-        Route::prefix('ujian-cbt')->name('cbt.')->group(function () {
-            Route::get('/', [CbtUjianController::class, 'lobby'])->name('lobby');
-            Route::post('/mulai', [CbtUjianController::class, 'mulai'])->name('mulai');
-            Route::get('/ruang/{sesi}', [CbtUjianController::class, 'ruang'])->name('ruang'); // <-- Tambahkan parameter {sesi} di sini
-            Route::post('/simpan-jawaban', [CbtUjianController::class, 'simpanJawaban'])->name('simpan-jawaban');
-            Route::post('/selesai', [CbtUjianController::class, 'selesai'])->name('selesai');
+            // Kartu Ujian
+            Route::get('/kartu', [\App\Http\Controllers\Student\KartuController::class, 'index'])->name('kartu.index');
+            Route::get('/kartu/download', [\App\Http\Controllers\Student\KartuController::class, 'download'])->name('kartu.download');
+
+            // ── Ujian CBT ──
+            Route::prefix('ujian-cbt')->name('cbt.')->group(function () {
+                Route::get('/', [CbtUjianController::class, 'lobby'])->name('lobby');
+                Route::post('/mulai', [CbtUjianController::class, 'mulai'])->name('mulai');
+                Route::get('/ruang/{sesi}', [CbtUjianController::class, 'ruang'])->name('ruang');
+                Route::post('/simpan-jawaban', [CbtUjianController::class, 'simpanJawaban'])->name('simpan-jawaban');
+                Route::post('/selesai', [CbtUjianController::class, 'selesai'])->name('selesai');
+            });
+
+            // ✅ BARU: Konfirmasi selesai ujian eksternal
+            Route::post('/ujian-eksternal/selesai', [\App\Http\Controllers\Student\DashboardController::class, 'selesaiUjianEksternal'])
+                ->name('ujian-eksternal.selesai');
         });
-    });
-    
+            
 require __DIR__.'/auth.php';

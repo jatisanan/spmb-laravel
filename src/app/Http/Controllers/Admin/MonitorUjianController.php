@@ -75,6 +75,7 @@ class MonitorUjianController extends Controller
         $pendaftars = $query->with(['jenjang', 'ujianPakets', 'ujianSesis'])->latest()->get();
 
         $data = $pendaftars->map(function ($p) {
+            $metodeUjian = $p->metode_ujian ?? 'link_eksternal';
             $sesis = $p->ujianSesis ?? collect();
             $paketAssigned = $p->ujianPakets ?? collect();
 
@@ -88,36 +89,40 @@ class MonitorUjianController extends Controller
                 $terjawabAll += $sesi->jawabans->filter(fn($j) => !empty($j->jawaban_dipilih) || !empty($j->jawaban_teks))->count();
             }
 
-            $tahapList = $paketAssigned->map(function ($paket) use ($sesis) {
-                $sesiPaket = $sesis->firstWhere('ujian_paket_id', $paket->id);
+            $tahapList = $metodeUjian === 'cbt_internal'
+                ? $paketAssigned->map(function ($paket) use ($sesis) {
+                    $sesiPaket = $sesis->firstWhere('ujian_paket_id', $paket->id);
 
-                $tipes = [];
-                if ($paket->soals()->count() > 0) $tipes[] = 'Standar';
-                if (method_exists($paket, 'soalUraians') && $paket->soalUraians()->count() > 0) $tipes[] = 'Uraian';
-                if (method_exists($paket, 'soalsAngket') && $paket->soalsAngket()->count() > 0) $tipes[] = 'Angket';
-                $tipeSoalLabel = count($tipes) > 0 ? implode(', ', $tipes) : 'CBT';
+                    $tipes = [];
+                    if ($paket->soals()->count() > 0) $tipes[] = 'Standar';
+                    if (method_exists($paket, 'soalUraians') && $paket->soalUraians()->count() > 0) $tipes[] = 'Uraian';
+                    if (method_exists($paket, 'soalsAngket') && $paket->soalsAngket()->count() > 0) $tipes[] = 'Angket';
+                    $tipeSoalLabel = count($tipes) > 0 ? implode(', ', $tipes) : 'CBT';
 
-                $skorPaket = null;
-                if ($sesiPaket && $sesiPaket->status === 'selesai') {
-                    $skorPaket = fmod($sesiPaket->skor_akhir, 1) == 0
-                        ? (int) $sesiPaket->skor_akhir
-                        : number_format($sesiPaket->skor_akhir, 1, '.', '');
-                }
+                    $skorPaket = null;
+                    if ($sesiPaket && $sesiPaket->status === 'selesai') {
+                        $skorPaket = fmod($sesiPaket->skor_akhir, 1) == 0
+                            ? (int) $sesiPaket->skor_akhir
+                            : number_format($sesiPaket->skor_akhir, 1, '.', '');
+                    }
 
-                return [
-                    'judul_paket' => $paket->judul ?? 'Paket Ujian',
-                    'tipe_soal'   => $tipeSoalLabel,
-                    'status'      => $sesiPaket ? $sesiPaket->status : 'belum_mulai',
-                    'skor'        => $skorPaket,
-                ];
-            });
+                    return [
+                        'judul_paket' => $paket->judul ?? 'Paket Ujian',
+                        'tipe_soal'   => $tipeSoalLabel,
+                        'status'      => $sesiPaket ? $sesiPaket->status : 'belum_mulai',
+                        'skor'        => $skorPaket,
+                    ];
+                })
+                : collect();
 
             $statusUjian = $p->status_ujian ?? 'Terjadwal';
 
             return [
                 'id'                => $p->id,
                 'jenjang_id'        => $p->jenjang_id,
-                'ujian_paket_ids'   => $p->ujianPakets->pluck('id')->map(fn($id) => (string) $id)->values()->toArray(), // ⬅️ TAMBAHAN
+                'metode_ujian'      => $metodeUjian,
+                'link_ujian'        => $p->link_ujian,
+                'ujian_paket_ids'   => $p->ujianPakets->pluck('id')->map(fn($id) => (string) $id)->values()->toArray(),
                 'nama'              => $p->nama_lengkap ?? '-',
                 'nomor_pendaftaran' => $p->nomor_pendaftaran ?? '-',
                 'jenjang'           => $p->jenjang?->nama ?? '-',
@@ -156,7 +161,6 @@ class MonitorUjianController extends Controller
         $metode = $pendaftaran->metode_ujian ?? 'link_eksternal';
 
         if ($metode === 'cbt_internal') {
-            // WAJIB pilih paket soal jika CBT internal
             $validated = $request->validate([
                 'ujian_paket_ids'   => ['required', 'array', 'min:1'],
                 'ujian_paket_ids.*' => ['exists:ujian_pakets,id'],
@@ -166,6 +170,8 @@ class MonitorUjianController extends Controller
             ]);
 
             $pendaftaran->ujianPakets()->sync($validated['ujian_paket_ids']);
+        } else {
+            $pendaftaran->ujianPakets()->sync([]);
         }
 
         $pendaftaran->update(['status_ujian' => 'Ujian Dibuka']);
@@ -177,33 +183,41 @@ class MonitorUjianController extends Controller
     {
         $validated = $request->validate([
             'jenjang_id'        => ['nullable', 'exists:jenjangs,id'],
-            'ujian_paket_ids'   => ['required', 'array', 'min:1'],
+            'ujian_paket_ids'   => ['nullable', 'array'],
             'ujian_paket_ids.*' => ['exists:ujian_pakets,id'],
-        ], [
-            'ujian_paket_ids.required' => 'Silakan pilih minimal satu paket soal terlebih dahulu.',
         ]);
 
         $query = Pendaftaran::where('status_ujian', 'Terjadwal')
-            ->where('status_verifikasi', 'Terverifikasi')
-            ->where('metode_ujian', 'cbt_internal');
+            ->where('status_verifikasi', 'Terverifikasi');
 
         if (!empty($validated['jenjang_id'])) {
             $query->where('jenjang_id', $validated['jenjang_id']);
         }
 
         $pendaftarans = $query->get();
-        $count = $pendaftarans->count();
 
-        if ($count === 0) {
-            return back()->with('error', 'Tidak ada peserta CBT Internal berstatus Terjadwal untuk dibuka.');
+        if ($pendaftarans->isEmpty()) {
+            return back()->with('error', 'Tidak ada peserta berstatus Terjadwal untuk dibuka.');
+        }
+
+        $hasCbt = $pendaftarans->contains(fn($p) => ($p->metode_ujian ?? 'link_eksternal') === 'cbt_internal');
+        $paketIds = $validated['ujian_paket_ids'] ?? [];
+
+        if ($hasCbt && empty($paketIds)) {
+            return back()->with('error', 'Pilih minimal satu paket soal CBT untuk peserta metode CBT Internal.');
         }
 
         foreach ($pendaftarans as $p) {
-            $p->ujianPakets()->sync($validated['ujian_paket_ids']);
+            if (($p->metode_ujian ?? 'link_eksternal') === 'cbt_internal') {
+                $p->ujianPakets()->sync($paketIds);
+            } else {
+                $p->ujianPakets()->sync([]);
+            }
             $p->update(['status_ujian' => 'Ujian Dibuka']);
         }
 
-        return back()->with('success', "Berhasil! {$count} peserta dibuka ujiannya dengan paket terpilih.");
+        $count = $pendaftarans->count();
+        return back()->with('success', "Berhasil! {$count} peserta dibuka ujiannya.");
     }
 
     public function bukaTerpilih(Request $request): RedirectResponse
@@ -211,32 +225,40 @@ class MonitorUjianController extends Controller
         $validated = $request->validate([
             'pendaftaran_ids'   => ['required', 'array', 'min:1'],
             'pendaftaran_ids.*' => ['integer', 'exists:pendaftarans,id'],
-            'ujian_paket_ids'   => ['required', 'array', 'min:1'],
+            'ujian_paket_ids'   => ['nullable', 'array'],
             'ujian_paket_ids.*' => ['exists:ujian_pakets,id'],
-        ], [
-            'ujian_paket_ids.required' => 'Silakan pilih minimal satu paket soal terlebih dahulu.',
         ]);
 
-        $query = Pendaftaran::whereIn('id', $validated['pendaftaran_ids'])
+        $pendaftarans = Pendaftaran::whereIn('id', $validated['pendaftaran_ids'])
             ->where('status_ujian', 'Terjadwal')
             ->where('status_verifikasi', 'Terverifikasi')
-            ->whereHas('pembayaran', fn($q) => $q->where('status', 'Terverifikasi'));
+            ->whereHas('pembayaran', fn($q) => $q->where('status', 'Terverifikasi'))
+            ->get();
 
-        $pendaftarans = $query->get();
         $jumlah = $pendaftarans->count();
-
         $ditolak = count($validated['pendaftaran_ids']) - $jumlah;
 
         if ($jumlah === 0) {
             return back()->with('error', 'Tidak ada peserta terpilih yang memenuhi syarat.');
         }
 
+        $hasCbt = $pendaftarans->contains(fn($p) => ($p->metode_ujian ?? 'link_eksternal') === 'cbt_internal');
+        $paketIds = $validated['ujian_paket_ids'] ?? [];
+
+        if ($hasCbt && empty($paketIds)) {
+            return back()->with('error', 'Pilih minimal satu paket soal CBT untuk peserta terpilih ber-metode CBT Internal.');
+        }
+
         foreach ($pendaftarans as $p) {
-            $p->ujianPakets()->sync($validated['ujian_paket_ids']);
+            if (($p->metode_ujian ?? 'link_eksternal') === 'cbt_internal') {
+                $p->ujianPakets()->sync($paketIds);
+            } else {
+                $p->ujianPakets()->sync([]);
+            }
             $p->update(['status_ujian' => 'Ujian Dibuka']);
         }
 
-        $msg = "Berhasil! {$jumlah} peserta terpilih dibuka ujiannya dengan paket terpilih.";
+        $msg = "Berhasil! {$jumlah} peserta terpilih dibuka ujiannya.";
         if ($ditolak > 0) {
             $msg .= " {$ditolak} peserta dilewati karena belum memenuhi syarat.";
         }

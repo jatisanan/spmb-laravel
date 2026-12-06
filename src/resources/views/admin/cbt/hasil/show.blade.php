@@ -1,15 +1,19 @@
 @extends('layouts.admin')
 
-@section('title', 'Rincian Hasil CBT — ' . ($pendaftaran->nama_lengkap ?? ''))
-@section('page-title', 'Lembar Jawaban Ujian CBT')
+@section('title', 'Rincian Hasil — ' . ($pendaftaran->nama_lengkap ?? ''))
+@section('page-title', 'Rincian & Penilaian Hasil Ujian')
 @section('page-subtitle', ($pendaftaran->nama_lengkap ?? '') . ' • ' . ($pendaftaran->nomor_pendaftaran ?? ''))
 
 @section('content')
-<div x-data="{ 
+@php
+    $isEksternal = ($pendaftaran->metode_ujian ?? 'link_eksternal') === 'link_eksternal';
+@endphp
+
+<div x-data="{
         tabAktif: {{ $pendaftaran->ujianSesis->first()->id ?? 0 }},
         modalReset: false,
         resetAction: ''
-    }" 
+    }"
     class="space-y-6">
 
     {{-- Top Actions --}}
@@ -17,7 +21,7 @@
         <a href="{{ route('admin.cbt.hasil.index') }}"
            class="inline-flex items-center gap-2 rounded-xl border border-[#d6dccf] bg-white px-4 py-2 text-xs font-bold text-[#0d4a36] hover:bg-[#f4f8ee]">
             <i data-lucide="arrow-left" class="h-4 w-4"></i>
-            Kembali ke Hasil Ujian CBT
+            Kembali ke Hasil Ujian
         </a>
 
         <div class="flex items-center gap-2">
@@ -44,19 +48,96 @@
         </div>
     @endif
 
-    @if($pendaftaran->ujianSesis->isEmpty())
+    @if ($isEksternal)
+        {{-- PENILAIAN MANUAL UNTUK LINK EKSTERNAL --}}
+        <div class="rounded-2xl border border-[#dce6d3] bg-white p-5 sm:p-6 shadow-sm space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#edf0e9]">
+                <div class="space-y-1">
+                    <div class="flex items-center gap-2">
+                        <span class="inline-block rounded-full bg-amber-100 px-3 py-0.5 text-[11px] font-bold text-amber-800">
+                            Metode: Link Eksternal
+                        </span>
+                        <span class="inline-block rounded-full bg-[#e8f4df] px-3 py-0.5 text-[11px] font-bold text-[#175b31]">
+                            {{ $pendaftaran->jenjang?->nama ?? '-' }}
+                        </span>
+                    </div>
+                    <h2 class="display-font text-xl font-bold text-[#0d4a36]">{{ $pendaftaran->nama_lengkap }}</h2>
+                    <p class="text-xs text-[#617064]">
+                        Tanggal Ujian: <strong>{{ $pendaftaran->tanggal_ujian?->isoFormat('D MMMM Y') ?? '—' }}</strong>
+                        • Status Saat Ini: <strong>{{ $pendaftaran->status_ujian }}</strong>
+                    </p>
+                </div>
+
+                @if ($pendaftaran->link_ujian)
+                    <a href="{{ $pendaftaran->link_ujian }}" target="_blank" rel="noopener"
+                       class="inline-flex items-center gap-1.5 rounded-xl border border-sky-300 bg-sky-50 px-4 py-2 text-xs font-bold text-[#1e4d75] hover:bg-sky-100">
+                        <i data-lucide="external-link" class="h-4 w-4"></i> Buka Tautan Ujian
+                    </a>
+                @endif
+            </div>
+
+            <div class="rounded-xl border border-[#dce6d3] bg-[#f8faf5] p-4 text-xs space-y-1">
+                <p class="font-bold text-[#244535]">Tautan Ujian Eksternal</p>
+                @if ($pendaftaran->link_ujian)
+                    <a href="{{ $pendaftaran->link_ujian }}" target="_blank" rel="noopener" class="font-mono text-[#1e4d75] underline break-all">
+                        {{ $pendaftaran->link_ujian }}
+                    </a>
+                @else
+                    <p class="text-[#617064] italic">Belum ada link ujian yang diatur.</p>
+                @endif
+            </div>
+
+            <form method="POST" action="{{ route('admin.cbt.hasil.simpan-nilai-eksternal', $pendaftaran) }}" class="space-y-4">
+                @csrf
+
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="nilai_ujian" class="mb-1.5 block text-xs font-bold text-[#244535]">
+                            Nilai Ujian (Manual)
+                        </label>
+                        <input id="nilai_ujian"
+                               type="text"
+                               name="nilai_ujian"
+                               value="{{ old('nilai_ujian', $pendaftaran->nilai_ujian) }}"
+                               placeholder="Contoh: 88 atau 85.5"
+                               class="field-control text-sm">
+                        <p class="mt-1 text-[11px] text-[#617064]">Kosongkan jika belum ada nilai yang diinput.</p>
+                    </div>
+
+                    <div>
+                        <label for="status_ujian" class="mb-1.5 block text-xs font-bold text-[#244535]">
+                            Status Pelaksanaan Ujian
+                        </label>
+                        <select id="status_ujian" name="status_ujian" class="field-control text-sm">
+                            <option value="Ujian Dibuka" @selected(old('status_ujian', $pendaftaran->status_ujian) === 'Ujian Dibuka')>Ujian Dibuka</option>
+                            <option value="Sudah Ujian" @selected(old('status_ujian', $pendaftaran->status_ujian) === 'Sudah Ujian')>Sudah Ujian</option>
+                        </select>
+                        <p class="mt-1 text-[11px] text-[#617064]">Ubah ke <strong>Sudah Ujian</strong> agar peserta dapat diproses ke tahap kelulusan.</p>
+                    </div>
+                </div>
+
+                <div class="flex justify-end pt-2">
+                    <button type="submit"
+                            class="inline-flex items-center gap-1.5 rounded-xl bg-[#0d4a36] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#176346] shadow-sm transition">
+                        <i data-lucide="save" class="h-4 w-4 text-[#e9d28b]"></i>
+                        Simpan Nilai Ujian
+                    </button>
+                </div>
+            </form>
+        </div>
+    @elseif ($pendaftaran->ujianSesis->isEmpty())
         <div class="rounded-xl border border-amber-200 bg-amber-50 p-6 text-center text-amber-800 font-bold">
-            Siswa ini belum memiliki riwayat pengerjaan ujian.
+            Siswa ini belum memiliki riwayat pengerjaan ujian CBT.
         </div>
     @else
         {{-- TAB NAVIGASI PAKET --}}
         <div class="flex overflow-x-auto gap-1 border-b border-[#e1e9da] pb-px">
-            @foreach($pendaftaran->ujianSesis as $sesi)
+            @foreach ($pendaftaran->ujianSesis as $sesi)
                 <button @click="tabAktif = {{ $sesi->id }}"
                         :class="tabAktif === {{ $sesi->id }} ? 'bg-white border-[#0d4a36] text-[#0d4a36] border-t-2 border-x font-bold shadow-sm' : 'bg-[#f4f8ee] text-[#617064] border-transparent hover:bg-[#edf1ec]'"
                         class="whitespace-nowrap rounded-t-xl px-4 py-3 text-xs transition flex items-center gap-2 border-b-0">
                     {{ $sesi->paket?->judul ?? 'Paket Soal' }}
-                    @if($sesi->status === 'selesai')
+                    @if ($sesi->status === 'selesai')
                         <span class="rounded-full bg-[#0d4a36] px-2 py-0.5 text-[10px] text-[#e9d28b]">{{ $sesi->skor_akhir }}</span>
                     @endif
                 </button>
@@ -64,7 +145,7 @@
         </div>
 
         {{-- KONTEN PER PAKET --}}
-        @foreach($pendaftaran->ujianSesis as $sesi)
+        @foreach ($pendaftaran->ujianSesis as $sesi)
             @php
                 $paket = $sesi->paket;
                 $isSma = str_contains(strtolower($pendaftaran?->jenjang?->nama ?? ''), 'sma');
@@ -77,7 +158,7 @@
             @endphp
 
             <div x-show="tabAktif === {{ $sesi->id }}" x-cloak class="space-y-5">
-                
+
                 {{-- KARTU RINGKASAN SKOR PAKET INI --}}
                 <div class="rounded-2xl border border-[#dce6d3] bg-white p-5 sm:p-6 shadow-sm">
                     <div class="grid gap-5 lg:grid-cols-12 items-center">

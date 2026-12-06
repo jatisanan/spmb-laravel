@@ -42,9 +42,17 @@ class CbtUjianController extends Controller
             return redirect()->route('student.dashboard')->with('error', 'Data pendaftaran tidak ditemukan.');
         }
 
+        // ✅ BARU: Guard metode ujian eksternal
+        if (($pendaftaran->metode_ujian ?? 'cbt_internal') === 'link_eksternal') {
+            return redirect()
+                ->route('student.dashboard')
+                ->with('error', 'Metode ujian Anda menggunakan Link Eksternal, silakan akses melalui portal ujian di dashboard.');
+        }
+
         $gelombang = $pendaftaran->gelombang;
         $paketUjians = $pendaftaran->ujianPakets()->with(['soals', 'soalsPgKompleks', 'soalsBenarSalah', 'soalsAngket', 'soalUraians'])->get();
 
+        
         if ($paketUjians->isEmpty() && $gelombang) {
             $gelombangPakets = $gelombang->gelombangPakets()->with(['paket.soals', 'paket.soalsPgKompleks', 'paket.soalsBenarSalah', 'paket.soalsAngket', 'paket.soalUraians'])->get();
             $paketUjians = $gelombangPakets->pluck('paket');

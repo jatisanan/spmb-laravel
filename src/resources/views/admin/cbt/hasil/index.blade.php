@@ -1,8 +1,8 @@
 @extends('layouts.admin')
 
-@section('title', 'Hasil Ujian CBT')
-@section('page-title', 'Hasil Ujian CBT')
-@section('page-subtitle', 'Rekapitulasi nilai dan analisis pengerjaan ujian CBT santri multi-paket')
+@section('title', 'Hasil Ujian')
+@section('page-title', 'Hasil Ujian Santri')
+@section('page-subtitle', 'Rekapitulasi nilai ujian CBT Internal dan penilaian manual Link Eksternal')
 
 @section('content')
 <div x-data="{
@@ -25,7 +25,7 @@
                 <i data-lucide="users" class="h-5 w-5"></i>
             </div>
             <div>
-                <p class="text-xs text-[#617064]">Total Peserta CBT</p>
+                <p class="text-xs text-[#617064]">Total Peserta Ujian</p>
                 <p class="text-xl font-bold text-[#0d4a36]">{{ $stats['total_peserta'] }}</p>
             </div>
         </div>
@@ -35,7 +35,7 @@
                 <i data-lucide="clock" class="h-5 w-5"></i>
             </div>
             <div>
-                <p class="text-xs text-[#617064]">Sedang Mengerjakan</p>
+                <p class="text-xs text-[#617064]">Sedang / Dibuka</p>
                 <p class="text-xl font-bold text-[#805500]">{{ $stats['sedang_ujian'] }}</p>
             </div>
         </div>
@@ -63,10 +63,19 @@
 
     {{-- FILTER PENCARIAN --}}
     <form method="GET" action="{{ route('admin.cbt.hasil.index') }}" class="rounded-2xl border border-[#e1e9da] bg-white p-4 sm:p-5 shadow-sm">
-        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
             <div class="sm:col-span-2">
                 <label class="mb-1.5 block text-xs font-bold text-[#244535]">Cari Santri</label>
                 <input type="search" name="q" value="{{ request('q') }}" placeholder="Nama, nomor pendaftaran, NISN..." class="field-control text-sm">
+            </div>
+
+            <div>
+                <label class="mb-1.5 block text-xs font-bold text-[#244535]">Metode Ujian</label>
+                <select name="metode_ujian" class="field-control text-sm">
+                    <option value="">Semua Metode</option>
+                    <option value="cbt_internal" @selected(request('metode_ujian') === 'cbt_internal')>CBT Internal</option>
+                    <option value="link_eksternal" @selected(request('metode_ujian') === 'link_eksternal')>Link Eksternal</option>
+                </select>
             </div>
 
             <div>
@@ -80,7 +89,7 @@
             </div>
 
             <div>
-                <label class="mb-1.5 block text-xs font-bold text-[#244535]">Paket Soal</label>
+                <label class="mb-1.5 block text-xs font-bold text-[#244535]">Paket Soal CBT</label>
                 <select name="ujian_paket_id" class="field-control text-sm">
                     <option value="">Semua Paket</option>
                     @foreach ($pakets as $pkt)
@@ -96,7 +105,7 @@
                 <select name="status" class="field-control text-sm">
                     <option value="" @selected(request('status') === '')>Semua Status</option>
                     <option value="selesai" @selected(request('status', 'selesai') === 'selesai')>Selesai</option>
-                    <option value="sedang_ujian" @selected(request('status') === 'sedang_ujian')>Sedang Mengerjakan</option>
+                    <option value="sedang_ujian" @selected(request('status') === 'sedang_ujian')>Sedang / Dibuka</option>
                 </select>
             </div>
         </div>
@@ -105,7 +114,7 @@
             <button type="submit" class="inline-flex items-center gap-2 rounded-lg bg-[#0d4a36] px-4 py-2 text-xs font-bold text-white hover:bg-[#176346]">
                 <i data-lucide="search" class="h-4 w-4"></i> Filter Hasil
             </button>
-            @if (request()->hasAny(['q', 'jenjang_id', 'ujian_paket_id', 'status']))
+            @if (request()->hasAny(['q', 'metode_ujian', 'jenjang_id', 'ujian_paket_id', 'status']))
                 <a href="{{ route('admin.cbt.hasil.index') }}" class="inline-flex items-center gap-1.5 rounded-lg border border-[#d6dccf] px-3.5 py-2 text-xs font-semibold text-[#244535] hover:bg-[#f4f8ee]">
                     <i data-lucide="x" class="h-3.5 w-3.5"></i> Reset
                 </a>
@@ -116,7 +125,7 @@
         </div>
     </form>
 
-    {{-- TABEL REKAPITULASI HASIL UJIAN CBT (MULTI-PAKET) --}}
+    {{-- TABEL REKAPITULASI HASIL UJIAN --}}
     <div class="rounded-2xl border border-[#dce6d3] bg-white shadow-sm overflow-hidden">
         <div class="admin-table-wrap">
             <table class="admin-table">
@@ -124,57 +133,108 @@
                     <tr>
                         <th class="w-12 text-center">No</th>
                         <th>Santri</th>
-                        <th>Jenjang</th>
-                        <th>Rincian Paket & Skor</th>
-                        <th class="w-32 text-center">Aksi</th> {{-- Tambah kolom Aksi --}}
+                        <th>Jenjang & Metode</th>
+                        <th>Rincian Paket / Nilai Manual</th>
+                        <th class="w-36 text-center">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
                     @forelse ($pendaftars as $index => $p)
+                        @php
+                            $isEksternal = ($p->metode_ujian ?? 'link_eksternal') === 'link_eksternal';
+                        @endphp
                         <tr>
                             <td class="text-center font-mono text-xs text-[#617064]">{{ $pendaftars->firstItem() + $index }}</td>
                             <td>
                                 <p class="font-bold text-[#0d4a36]">{{ $p->nama_lengkap ?? '—' }}</p>
                                 <p class="font-mono text-xs text-[#617064]">{{ $p->nomor_pendaftaran }}</p>
                             </td>
-                            <td>
+                            <td class="space-y-1">
                                 <span class="inline-block rounded bg-[#eef5e9] px-2 py-0.5 text-[10px] font-bold uppercase text-[#0d4a36]">
                                     {{ $p->jenjang?->nama ?? '-' }}
                                 </span>
-                            </td>
-                            <td>
-                                {{-- Tampilan ringkas paket tanpa tombol --}}
-                                <div class="flex flex-wrap gap-2 py-1">
-                                    @forelse ($p->ujianSesis as $sesi)
-                                        @php
-                                            $skorTampil = fmod((float)$sesi->skor_akhir, 1) == 0 ? (int)$sesi->skor_akhir : number_format((float)$sesi->skor_akhir, 2);
-                                        @endphp
-                                        <div class="flex items-center gap-2 rounded-lg border border-[#e1e9da] bg-[#fafcf8] px-2.5 py-1.5 text-xs">
-                                            <span class="font-bold text-[#0d4a36] truncate max-w-[150px]" title="{{ $sesi->paket?->judul ?? 'Paket' }}">
-                                                {{ $sesi->paket?->judul ?? 'Paket' }}
-                                            </span>
-                                            @if ($sesi->status === 'selesai')
-                                                <span class="rounded bg-[#0d4a36] px-1.5 text-[10px] font-bold text-[#e9d28b]">{{ $skorTampil }}</span>
-                                            @else
-                                                <span class="rounded bg-amber-100 px-1.5 text-[10px] font-bold text-amber-800">Mengerjakan</span>
-                                            @endif
-                                        </div>
-                                    @empty
-                                        <p class="text-xs text-amber-700 italic">Belum ada paket.</p>
-                                    @endforelse
+                                <div>
+                                    @if ($isEksternal)
+                                        <span class="inline-block rounded bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                            Link Eksternal
+                                        </span>
+                                    @else
+                                        <span class="inline-block rounded bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                                            CBT Internal
+                                        </span>
+                                    @endif
                                 </div>
                             </td>
+                            <td>
+                                @if ($isEksternal)
+                                    <div class="flex flex-wrap items-center gap-2 py-1 text-xs">
+                                        <span class="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 font-semibold text-[#1e4d75]">
+                                            Nilai Manual:
+                                            <strong class="font-mono text-[#0d4a36]">{{ filled($p->nilai_ujian) ? $p->nilai_ujian : 'Belum diinput' }}</strong>
+                                        </span>
+                                        <span class="rounded-lg border border-[#e1e9da] bg-[#fafcf8] px-2.5 py-1 text-[11px] font-semibold text-[#617064]">
+                                            Status: {{ $p->status_ujian }}
+                                        </span>
+                                        @if ($p->link_ujian)
+                                            <a href="{{ $p->link_ujian }}" target="_blank" rel="noopener" class="rounded-lg border border-[#d6dccf] bg-white px-2.5 py-1 text-[11px] font-bold text-[#0d4a36] hover:bg-[#f4f8ee]">
+                                                Buka Link
+                                            </a>
+                                        @endif
+                                    </div>
+                                @else
+                                    <div class="flex flex-wrap gap-2 py-1">
+                                        @forelse ($p->ujianSesis as $sesi)
+                                            @php
+                                                $skorTampil = fmod((float)$sesi->skor_akhir, 1) == 0 ? (int)$sesi->skor_akhir : number_format((float)$sesi->skor_akhir, 2);
+                                            @endphp
+                                            <div class="flex items-center gap-2 rounded-lg border border-[#e1e9da] bg-[#fafcf8] px-2.5 py-1.5 text-xs">
+                                                <span class="font-bold text-[#0d4a36] truncate max-w-[150px]" title="{{ $sesi->paket?->judul ?? 'Paket' }}">
+                                                    {{ $sesi->paket?->judul ?? 'Paket' }}
+                                                </span>
+                                                @if ($sesi->status === 'selesai')
+                                                    <span class="rounded bg-[#0d4a36] px-1.5 text-[10px] font-bold text-[#e9d28b]">{{ $skorTampil }}</span>
+                                                @else
+                                                    <span class="rounded bg-amber-100 px-1.5 text-[10px] font-bold text-amber-800">Mengerjakan</span>
+                                                @endif
+                                            </div>
+                                        @empty
+                                            <p class="text-xs text-amber-700 italic">Belum ada sesi paket CBT.</p>
+                                        @endforelse
+                                    </div>
+                                @endif
+                            </td>
                             <td class="text-center">
-                                {{-- 1 Tombol untuk semua paket --}}
-                                <a href="{{ route('admin.cbt.hasil.show', $p) }}" 
-                                   class="inline-flex items-center gap-1.5 rounded-lg bg-[#5d9f3f] px-3 py-2 text-xs font-bold text-white hover:bg-[#4c8632] transition shadow-sm w-full justify-center">
-                                    <i data-lucide="eye" class="h-3.5 w-3.5"></i> Detail Nilai
-                                </a>
+                                <div class="flex flex-col gap-1.5">
+                                    <a href="{{ route('admin.cbt.hasil.show', $p) }}"
+                                    class="inline-flex items-center gap-1.5 rounded-lg bg-[#5d9f3f] px-3 py-2 text-xs font-bold text-white hover:bg-[#4c8632] transition shadow-sm w-full justify-center">
+                                        <i data-lucide="{{ $isEksternal ? 'edit-3' : 'eye' }}" class="h-3.5 w-3.5"></i>
+                                        {{ $isEksternal ? 'Input Nilai' : 'Detail Nilai' }}
+                                    </a>
+
+                                    {{-- ✅ Tombol Hapus/Reset: hanya super admin & hanya CBT internal --}}
+                                    @if (auth()->user()->role === 'super_admin' && ! $isEksternal)
+                                        @php
+                                            $sesiTerakhir = $p->ujianSesis->sortByDesc('created_at')->first();
+                                        @endphp
+                                        @if ($sesiTerakhir)
+                                            <button type="button"
+                                                    @click="bukaReset(
+                                                        '{{ route('admin.cbt.hasil.reset', $sesiTerakhir) }}',
+                                                        '{{ addslashes($p->nama_lengkap ?? '—') }}',
+                                                        '{{ $p->nomor_pendaftaran }}'
+                                                    )"
+                                                    class="inline-flex items-center gap-1.5 rounded-lg border border-[#f2c1ae] bg-[#fff8f5] px-3 py-2 text-xs font-bold text-[#963d21] hover:bg-[#fdeee7] transition w-full justify-center">
+                                                <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                                                Hapus / Reset
+                                            </button>
+                                        @endif
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="py-8 text-center text-sm text-[#617064]">Belum ada data pengerjaan ujian CBT santri.</td>
+                            <td colspan="5" class="py-8 text-center text-sm text-[#617064]">Belum ada data hasil ujian santri.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -205,7 +265,6 @@
                  x-transition:enter-end="opacity-100 scale-100"
                  class="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-[#f2c1ae] overflow-hidden">
 
-                {{-- Header Peringatan --}}
                 <div class="bg-[#963d21] px-6 py-5 text-white text-center">
                     <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-white/15 border border-white/25 mb-2.5">
                         <i data-lucide="alert-triangle" class="h-6 w-6 text-[#ffd89b]"></i>
@@ -216,7 +275,6 @@
                     <h3 class="display-font text-lg font-bold">Hapus Hasil & Reset Ujian?</h3>
                 </div>
 
-                {{-- Konten Detail Peserta --}}
                 <div class="p-6 space-y-4">
                     <div class="rounded-xl bg-[#fff8f5] border border-[#f2c1ae] p-3.5 text-center">
                         <p class="text-[11px] font-bold uppercase tracking-wider text-[#963d21]">Peserta Ujian</p>
