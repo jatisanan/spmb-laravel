@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Jenjang;
 use App\Models\Pendaftaran;
+use App\Models\UjianPaket;
 use App\Models\UjianSesi;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,23 +14,38 @@ use Illuminate\View\View;
 
 class MonitorUjianController extends Controller
 {
-    /**
-     * Halaman Live Monitoring Peserta Ujian (Ruang Pengawas).
-     */
     public function index(): View
     {
         $jenjangs = Jenjang::where('aktif', true)->orderBy('urutan')->get();
-        return view('admin.cbt.monitor', compact('jenjangs'));
+
+        $paketUjianByJenjang = UjianPaket::where('aktif', true)
+            ->withCount(['soals', 'soalsPgKompleks', 'soalsBenarSalah', 'soalsAngket', 'soalUraians'])
+            ->orderBy('judul')
+            ->get()
+            ->groupBy('jenjang_id')
+            ->map(function ($list) {
+                return $list->map(function ($p) {
+                    $totalSoal = $p->soals_count
+                        + $p->soals_pg_kompleks_count
+                        + $p->soals_benar_salah_count
+                        + $p->soals_angket_count
+                        + $p->soal_uraians_count;
+                    return [
+                        'id'           => $p->id,
+                        'judul'        => $p->judul,
+                        'soals_count'  => $totalSoal,
+                        'durasi_menit' => $p->durasi_menit,
+                    ];
+                })->values();
+            });
+
+        return view('admin.cbt.monitor', compact('jenjangs', 'paketUjianByJenjang'));
     }
 
-    /**
-     * Endpoint JSON untuk polling real-time data peserta di tabel monitoring.
-     */
     public function listData(Request $request)
     {
-        // Hitung total global (tanpa terpengaruh filter status/pencarian)
         $baseQuery = Pendaftaran::whereIn('status_ujian', ['Terjadwal', 'Ujian Dibuka']);
-        
+
         if ($request->filled('jenjang_id')) {
             $baseQuery->where('jenjang_id', $request->jenjang_id);
         }
@@ -38,9 +54,8 @@ class MonitorUjianController extends Controller
         $totalTerjadwal = (clone $baseQuery)->where('status_ujian', 'Terjadwal')->count();
         $totalDibuka = (clone $baseQuery)->where('status_ujian', 'Ujian Dibuka')->count();
 
-        // Query untuk data tabel yang akan ditampilkan
         $query = clone $baseQuery;
-        
+
         if ($request->filled('q')) {
             $q = $request->q;
             $query->where(function ($sub) use ($q) {
@@ -100,22 +115,24 @@ class MonitorUjianController extends Controller
             $statusUjian = $p->status_ujian ?? 'Terjadwal';
 
             return [
-                'id' => $p->id,
-                'nama' => $p->nama_lengkap ?? '-',
+                'id'                => $p->id,
+                'jenjang_id'        => $p->jenjang_id,
+                'ujian_paket_ids'   => $p->ujianPakets->pluck('id')->map(fn($id) => (string) $id)->values()->toArray(), // ⬅️ TAMBAHAN
+                'nama'              => $p->nama_lengkap ?? '-',
                 'nomor_pendaftaran' => $p->nomor_pendaftaran ?? '-',
-                'jenjang' => $p->jenjang?->nama ?? '-',
-                'status_ujian' => $statusUjian,
-                'badge_class' => match($statusUjian) {
+                'jenjang'           => $p->jenjang?->nama ?? '-',
+                'status_ujian'      => $statusUjian,
+                'badge_class'       => match($statusUjian) {
                     'Ujian Dibuka' => 'bg-purple-100 text-purple-800',
-                    'Terjadwal' => 'bg-sky-100 text-sky-800',
-                    default => 'bg-amber-100 text-amber-800'
+                    'Terjadwal'    => 'bg-sky-100 text-sky-800',
+                    default        => 'bg-amber-100 text-amber-800'
                 },
-                'total_soal' => $totalSoalAll,
-                'terjawab' => $terjawabAll,
-                'skor' => $p->nilai_ujian ?? $skorFormatted,
-                'url_buka_satuan' => route('admin.cbt.monitor.buka-satuan', $p),
-                'url_detail' => route('admin.pendaftaran.show', $p),
-                'tahap_list' => $tahapList,
+                'total_soal'        => $totalSoalAll,
+                'terjawab'          => $terjawabAll,
+                'skor'              => $p->nilai_ujian ?? $skorFormatted,
+                'url_buka_satuan'   => route('admin.cbt.monitor.buka-satuan', $p),
+                'url_detail'        => route('admin.pendaftaran.show', $p),
+                'tahap_list'        => $tahapList,
             ];
         });
 
@@ -129,66 +146,99 @@ class MonitorUjianController extends Controller
         ]);
     }
 
-    public function bukaSatuan(Pendaftaran $pendaftaran): RedirectResponse
+    /**
+     * Buka ujian untuk satu peserta.
+     * - Jika metode CBT Internal → WAJIB pilih paket soal.
+     * - Jika metode Link Eksternal → tidak perlu paket.
+     */
+    public function bukaSatuan(Request $request, Pendaftaran $pendaftaran): RedirectResponse
     {
+        $metode = $pendaftaran->metode_ujian ?? 'link_eksternal';
+
+        if ($metode === 'cbt_internal') {
+            // WAJIB pilih paket soal jika CBT internal
+            $validated = $request->validate([
+                'ujian_paket_ids'   => ['required', 'array', 'min:1'],
+                'ujian_paket_ids.*' => ['exists:ujian_pakets,id'],
+            ], [
+                'ujian_paket_ids.required' => 'Silakan pilih minimal satu paket soal CBT terlebih dahulu.',
+                'ujian_paket_ids.min'      => 'Pilih minimal satu paket soal CBT.',
+            ]);
+
+            $pendaftaran->ujianPakets()->sync($validated['ujian_paket_ids']);
+        }
+
         $pendaftaran->update(['status_ujian' => 'Ujian Dibuka']);
+
         return back()->with('success', "Akses ujian untuk {$pendaftaran->nama_lengkap} berhasil dibuka.");
     }
 
     public function bukaMassal(Request $request): RedirectResponse
     {
-        $jenjangId = $request->input('jenjang_id');
+        $validated = $request->validate([
+            'jenjang_id'        => ['nullable', 'exists:jenjangs,id'],
+            'ujian_paket_ids'   => ['required', 'array', 'min:1'],
+            'ujian_paket_ids.*' => ['exists:ujian_pakets,id'],
+        ], [
+            'ujian_paket_ids.required' => 'Silakan pilih minimal satu paket soal terlebih dahulu.',
+        ]);
 
         $query = Pendaftaran::where('status_ujian', 'Terjadwal')
-            ->where('status_verifikasi', 'Terverifikasi');
+            ->where('status_verifikasi', 'Terverifikasi')
+            ->where('metode_ujian', 'cbt_internal');
 
-        if ($jenjangId) {
-            $query->where('jenjang_id', $jenjangId);
+        if (!empty($validated['jenjang_id'])) {
+            $query->where('jenjang_id', $validated['jenjang_id']);
         }
 
-        $count = $query->count();
+        $pendaftarans = $query->get();
+        $count = $pendaftarans->count();
 
         if ($count === 0) {
-            return back()->with('error', 'Tidak ada peserta dengan status Terjadwal yang ditemukan untuk dibuka ujiannya.');
+            return back()->with('error', 'Tidak ada peserta CBT Internal berstatus Terjadwal untuk dibuka.');
         }
 
-        $query->update(['status_ujian' => 'Ujian Dibuka']);
+        foreach ($pendaftarans as $p) {
+            $p->ujianPakets()->sync($validated['ujian_paket_ids']);
+            $p->update(['status_ujian' => 'Ujian Dibuka']);
+        }
 
-        return back()->with('success', "Berhasil! Status ujian untuk {$count} peserta telah diubah menjadi 'Ujian Dibuka'.");
+        return back()->with('success', "Berhasil! {$count} peserta dibuka ujiannya dengan paket terpilih.");
     }
 
-    /**
-     * Buka ujian untuk peserta yang DIPILIH via checkbox (bukan seluruh jenjang).
-     */
     public function bukaTerpilih(Request $request): RedirectResponse
     {
         $validated = $request->validate([
             'pendaftaran_ids'   => ['required', 'array', 'min:1'],
             'pendaftaran_ids.*' => ['integer', 'exists:pendaftarans,id'],
+            'ujian_paket_ids'   => ['required', 'array', 'min:1'],
+            'ujian_paket_ids.*' => ['exists:ujian_pakets,id'],
+        ], [
+            'ujian_paket_ids.required' => 'Silakan pilih minimal satu paket soal terlebih dahulu.',
         ]);
 
-        // Filter HANYA peserta yang LAYAK dibuka:
-        // - status_ujian = Terjadwal (bukan yang sudah dibuka/selesai)
-        // - status_verifikasi = Terverifikasi (sudah lolos verifikasi)
-        // - pembayaran.status = Terverifikasi (sudah bayar)
         $query = Pendaftaran::whereIn('id', $validated['pendaftaran_ids'])
             ->where('status_ujian', 'Terjadwal')
             ->where('status_verifikasi', 'Terverifikasi')
-            ->whereHas('pembayaran', function ($q) {
-                $q->where('status', 'Terverifikasi');
-            });
+            ->whereHas('pembayaran', fn($q) => $q->where('status', 'Terverifikasi'));
 
-        $jumlah = $query->update(['status_ujian' => 'Ujian Dibuka']);
+        $pendaftarans = $query->get();
+        $jumlah = $pendaftarans->count();
 
         $ditolak = count($validated['pendaftaran_ids']) - $jumlah;
 
         if ($jumlah === 0) {
-            return back()->with('error', 'Tidak ada peserta terpilih yang memenuhi syarat (harus berstatus Terjadwal, terverifikasi, dan pembayaran terverifikasi).');
+            return back()->with('error', 'Tidak ada peserta terpilih yang memenuhi syarat.');
         }
 
-        $msg = "Berhasil! {$jumlah} peserta terpilih telah dibuka ujiannya.";
+        foreach ($pendaftarans as $p) {
+            $p->ujianPakets()->sync($validated['ujian_paket_ids']);
+            $p->update(['status_ujian' => 'Ujian Dibuka']);
+        }
+
+        $msg = "Berhasil! {$jumlah} peserta terpilih dibuka ujiannya dengan paket terpilih.";
         if ($ditolak > 0) {
-            $msg .= " {$ditolak} peserta dilewati karena belum memenuhi syarat (pembayaran/verifikasi/status).";
+            $msg .= " {$ditolak} peserta dilewati karena belum memenuhi syarat.";
         }
 
         return back()->with('success', $msg);

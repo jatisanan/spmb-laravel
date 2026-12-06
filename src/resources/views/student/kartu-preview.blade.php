@@ -76,10 +76,47 @@
                     <span class="text-gray-500 col-span-1">No. WhatsApp</span>
                     <span class="font-bold text-[#244535] col-span-2">: {{ $pendaftaran->no_whatsapp }}</span>
                 </div>
-                <div class="grid grid-cols-3 gap-1 text-xs sm:text-sm border-b border-gray-100 pb-1">
-                    <span class="text-gray-500 col-span-1">Email Akun</span>
-                    <span class="font-bold text-[#244535] col-span-2">: {{ $user->email }}</span>
+            </div>
+
+            {{-- ============================================ --}}
+            {{-- AKUN LOGIN SISWA (Email & Password) --}}
+            {{-- ============================================ --}}
+            @php
+                // Generate password default dari tanggal lahir: DDMMYYYY
+                $passwordDefault = $pendaftaran->tanggal_lahir
+                    ? $pendaftaran->tanggal_lahir->format('dmY')
+                    : null;
+            @endphp
+
+            <div class="bg-[#eef6ff] border border-[#9dc4e8] rounded-lg p-3 sm:p-4 mb-5">
+                <p class="text-[10px] font-bold uppercase tracking-widest text-[#1e4d7b] mb-2 flex items-center gap-1.5">
+                    <i data-lucide="key-round" class="h-3.5 w-3.5"></i> Akun Login Siswa
+                </p>
+                <div class="space-y-2 text-xs sm:text-sm">
+                    <div class="grid grid-cols-3 gap-1">
+                        <span class="text-[#1e4d7b]">Email</span>
+                        <span class="font-bold text-[#0d3a5c] col-span-2 break-all">: {{ $user->email }}</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1 items-center">
+                        <span class="text-[#1e4d7b]">Password</span>
+                        <span class="col-span-2 font-bold text-[#0d3a5c]">
+                            :
+                            @if($passwordDefault)
+                                <span id="pw-display" class="font-mono tracking-wider">••••••••</span>
+                                <button type="button" onclick="togglePw()" 
+                                        class="ml-1 text-[10px] underline text-[#1e4d7b] hover:text-[#0d3a5c]">
+                                    <span id="pw-toggle-label">Tampilkan</span>
+                                </button>
+                            @else
+                                <span class="text-red-500">Tanggal lahir belum diisi</span>
+                            @endif
+                        </span>
+                    </div>
                 </div>
+                <p class="text-[9px] sm:text-[10px] text-[#1e4d7b]/80 mt-2 leading-relaxed">
+                    Password default = tanggal lahir format <strong>DDMMYYYY</strong>. 
+                    <strong>Wajib ganti password</strong> setelah login pertama.
+                </p>
             </div>
 
             {{-- Jadwal Ujian --}}
@@ -161,4 +198,17 @@
     </p>
 
 </div>
+
+{{-- Script Toggle Password --}}
+<script>
+    const pwPlain = @json($passwordDefault);
+    let pwVisible = false;
+    function togglePw() {
+        if (!pwPlain) return;
+        pwVisible = !pwVisible;
+        document.getElementById('pw-display').textContent = pwVisible ? pwPlain : '••••••••';
+        document.getElementById('pw-toggle-label').textContent = pwVisible ? 'Sembunyikan' : 'Tampilkan';
+    }
+</script>
+
 @endsection

@@ -317,7 +317,21 @@
                             <td class="whitespace-nowrap align-middle">
                                 <div class="flex items-center justify-end gap-1.5">
                                     <a href="{{ route('admin.pendaftaran.show', $p) }}" class="inline-flex items-center gap-1 rounded-lg bg-[#0d4a36] border-2 border-[#0d4a36] px-3 py-1.5 text-xs font-bold text-white shadow-md hover:bg-[#176346]">Detail</a>
+
+                                    {{-- ⬇️ TOMBOL DOWNLOAD KARTU UJIAN ⬇️ --}}
+                                    @if ($p->status_ujian !== 'Belum Dijadwalkan')
+                                        <a href="{{ route('admin.pendaftaran.download-kartu', $p) }}"
+                                        target="_blank"
+                                        title="Download Kartu Ujian"
+                                        class="inline-flex items-center justify-center rounded-lg border border-[#9dc4e8] bg-[#eef6ff] p-1.5 text-[#1e4d7b] hover:bg-[#dbe9f7]">
+                                            <i data-lucide="download" class="h-3.5 w-3.5"></i>
+                                        </a>
+                                    @endif
+                                    {{-- ⬆️ SELESAI TOMBOL DOWNLOAD ⬆️ --}}
+
+                                    {{-- Edit (Hanya satu, tidak dobel) --}}
                                     <a href="{{ route('admin.pendaftaran.edit', $p) }}" class="inline-flex items-center justify-center rounded-lg border border-[#d6dccf] p-1.5 text-[#0d4a36] hover:bg-[#f4f8ee]"><i data-lucide="pencil" class="h-3.5 w-3.5"></i></a>
+
                                     @if (auth()->user()->isSuperAdmin())
                                         <button type="button" class="btn-delete inline-flex items-center justify-center rounded-lg border border-[#f2c1ae] bg-[#fff0ea] p-1.5 text-[#963d21] hover:bg-[#ffe0d1]" data-id="{{ $p->id }}" data-nomor="{{ $p->nomor_pendaftaran }}" data-nama="{{ $p->nama_lengkap }}"><i data-lucide="trash-2" class="h-3.5 w-3.5"></i></button>
                                     @endif

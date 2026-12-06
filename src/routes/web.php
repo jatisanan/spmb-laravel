@@ -54,6 +54,7 @@ Route::middleware(['auth', 'admin'])
         // ---------- Pendaftaran ----------
         Route::get('/pendaftaran', [\App\Http\Controllers\Admin\PendaftaranController::class, 'index'])->name('pendaftaran.index');
         Route::get('/pendaftaran/export', [\App\Http\Controllers\Admin\PendaftaranController::class, 'export'])->name('pendaftaran.export');
+        Route::get('/pendaftaran/{pendaftaran}/download-kartu', [\App\Http\Controllers\Admin\PendaftaranController::class, 'downloadKartu'])->name('pendaftaran.download-kartu');
         Route::get('/pendaftaran/{pendaftaran}', [\App\Http\Controllers\Admin\PendaftaranController::class, 'show'])->name('pendaftaran.show');
         Route::get('/pendaftaran/{pendaftaran}/edit', [\App\Http\Controllers\Admin\PendaftaranController::class, 'edit'])->name('pendaftaran.edit');
         Route::patch('/pendaftaran/{pendaftaran}', [\App\Http\Controllers\Admin\PendaftaranController::class, 'update'])->name('pendaftaran.update');
@@ -150,7 +151,7 @@ Route::middleware(['auth', 'admin'])
         Route::get('/cbt/monitor/list-data', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'listData'])->name('cbt.monitor.list-data');
         Route::post('/cbt/monitor/buka-massal', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'bukaMassal'])->name('cbt.monitor.buka-massal');
         Route::post('/cbt/monitor/buka-terpilih', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'bukaTerpilih'])->name('cbt.monitor.buka-terpilih'); // <-- BARU
-        Route::get('/cbt/monitor/buka-satuan/{pendaftaran}', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'bukaSatuan'])->name('cbt.monitor.buka-satuan');
+        Route::post('/cbt/monitor/buka-satuan/{pendaftaran}', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'bukaSatuan'])->name('cbt.monitor.buka-satuan');
         Route::post('/cbt/monitor/{sesi}/paksa-selesai', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'paksaSelesai'])->name('cbt.monitor.paksa-selesai');
 
         // ---------- Pengaturan Multi-Paket Per Gelombang ----------

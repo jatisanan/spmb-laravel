@@ -80,9 +80,24 @@ class KartuController extends Controller
             'info' => $info,
             'tanggalCetak' => now()->isoFormat('D MMMM Y'),
             'foto_base64' => $this->getFotoBase64($pendaftaran),
-        ]);
+        ])
+        // ==========================================
+        // CUSTOM SIZE: LEBAR A6, TINGGI DITAMBAH
+        // ==========================================
+        // Rumus: 1 mm = 2.83465 pt
+        // Lebar A6  = 105 mm -> 297.64 pt
+        // Tinggi A6 = 148 mm -> 419.53 pt
+        // Kita ubah tingginya jadi 155 mm -> 439.37 pt (atau 160 mm -> 453.54 pt)
+        
+        // Format array: [0, 0, Lebar, Tinggi]
+        ->setPaper([0, 0, 297.64, 439.37], 'portrait') // 105mm x 155mm
+        ->setOption('margin_top', 0)
+        ->setOption('margin_bottom', 0)
+        ->setOption('margin_left', 0)
+        ->setOption('margin_right', 0)
+        ->setOption('isHtml5ParserEnabled', true)
+        ->setOption('dpi', 150);
 
-        $pdf->setPaper('A4', 'portrait');
         $filename = 'kartu-ujian-' . $pendaftaran->nomor_pendaftaran . '.pdf';
 
         return $pdf->download($filename);

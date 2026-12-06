@@ -186,13 +186,14 @@
                     {{-- PILIHAN TIPE SOAL / KATEGORI UJIAN --}}
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-[#315440] mb-1">Tipe / Kategori Soal Paket *</label>
-                        <select name="kategori_ujian" required class="field-control text-sm">
-                            <option value="pilihan_ganda">Pilihan Ganda Standar</option>
-                            <option value="pg_kompleks">Pilihan Ganda Kompleks</option>
-                            <option value="benar_salah">Benar / Salah</option>
-                            <option value="angket">Angket / Kuesioner</option>
-                            <option value="uraian">Soal Uraian</option>
-                        </select>
+                            <select name="kategori_ujian" required class="field-control text-sm">
+                                <option value="" disabled selected>-- Pilih Tipe Soal --</option>
+                                <option value="pilihan_ganda">Pilihan Ganda Standar</option>
+                                <option value="pg_kompleks">Pilihan Ganda Kompleks</option>
+                                <option value="benar_salah">Benar / Salah</option>
+                                <option value="angket">Angket / Kuesioner</option>
+                                <option value="uraian">Soal Uraian</option>
+                            </select>
                         <p class="text-[11px] text-[#617064] mt-1">Menentukan jenis butir soal yang akan diisi dalam paket ini.</p>
                     </div>
 
@@ -248,13 +249,14 @@
                     {{-- PILIHAN TIPE SOAL / KATEGORI UJIAN DI MODAL EDIT --}}
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-[#315440] mb-1">Tipe / Kategori Soal Paket *</label>
-                        <select name="kategori_ujian" x-model="editKategori" required class="field-control text-sm">
-                            <option value="pilihan_ganda">Pilihan Ganda Standar</option>
-                            <option value="pg_kompleks">Pilihan Ganda Kompleks</option>
-                            <option value="benar_salah">Benar / Salah</option>
-                            <option value="angket">Angket / Kuesioner</option>
-                            <option value="uraian">Soal Uraian</option>
-                        </select>
+                            <select name="kategori_ujian" x-model="editKategori" required class="field-control text-sm">
+                                <option value="" disabled>-- Pilih Tipe Soal --</option>
+                                <option value="pilihan_ganda">Pilihan Ganda Standar</option>
+                                <option value="pg_kompleks">Pilihan Ganda Kompleks</option>
+                                <option value="benar_salah">Benar / Salah</option>
+                                <option value="angket">Angket / Kuesioner</option>
+                                <option value="uraian">Soal Uraian</option>
+                            </select>
                         <p class="text-[11px] text-[#617064] mt-1">Mengubah jenis butir soal yang berlaku pada paket ini.</p>
                     </div>
 

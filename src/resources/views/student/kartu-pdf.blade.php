@@ -4,82 +4,130 @@
     <meta charset="UTF-8">
     <title>Kartu Ujian - {{ $pendaftaran->nomor_pendaftaran }}</title>
     <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: DejaVu Sans, Arial, sans-serif;
-            font-size: 11px;
-            color: #193128;
-            padding: 16px;
-            background-color: #ffffff;
+        /* 1. Biarkan @page 0, margin visual kita atur di body */
+        @page {
+            margin: 0; 
         }
 
-        .wrapper { width: 100%; max-width: 700px; margin: 0 auto; }
-        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        /* 2. PADDING KIRI-KANAN DIBUAT SETENGAH (4px) */
+        body {
+            font-family: DejaVu Sans, Arial, sans-serif;
+            font-size: 10px;
+            color: #193128;
+            background-color: #ffffff;
+            line-height: 1.3;
+            padding: 8px 4px; /* ⬅️ Atas-Bawah 8px, Kiri-Kanan 4px (lebih tipis) */
+        }
+
+        /* 3. LEBAR WRAPPER DILEBARKAN SEDIKIT */
+        .wrapper { 
+            width: 100%; 
+            max-width: 580px; /* ⬅️ Dari 540px jadi 580px agar lebih lebar */
+            margin: 0 auto; 
+        }
+
         .card {
             border: 2px solid #0d4a36;
             border-radius: 8px;
             width: 100%;
             overflow: hidden;
+            page-break-inside: avoid;
         }
 
-        /* Kop Surat */
+        /* ============================ */
+        /* KOP SURAT                    */
+        /* ============================ */
         .header {
             background-color: #0d4a36;
             color: #ffffff;
-            padding: 14px 20px;
-            border-bottom: 4px solid #d8ae45;
+            padding: 8px 14px;
+            border-bottom: 3px solid #d8ae45;
         }
         .header-table { width: 100%; border-collapse: collapse; }
-        .header-logo { width: 62px; vertical-align: middle; }
+        .header-logo { width: 50px; vertical-align: middle; }
         .logo-box {
-            width: 54px;
-            height: 54px;
+            width: 42px;
+            height: 42px;
             background-color: #ffffff;
-            border-radius: 6px;
-            padding: 4px;
+            border-radius: 5px;
+            padding: 3px;
             text-align: center;
         }
         .logo-box img {
-            max-width: 46px;
-            max-height: 46px;
+            max-width: 36px;
+            max-height: 36px;
             width: auto;
             height: auto;
         }
-        .header-text { vertical-align: middle; padding-left: 12px; }
-        .header-subtitle { font-size: 9px; color: #e9d28b; text-transform: uppercase; letter-spacing: 1px; font-weight: bold; margin-bottom: 2px; }
-        .header-title { font-size: 15px; font-weight: bold; letter-spacing: 0.5px; }
-        .header-desc { font-size: 9px; color: #d6e3d0; margin-top: 3px; }
+        .header-text { vertical-align: middle; padding-left: 10px; }
+        .header-subtitle {
+            font-size: 8px;
+            color: #e9d28b;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            font-weight: bold;
+            margin-bottom: 1px;
+        }
+        .header-title { font-size: 13px; font-weight: bold; letter-spacing: 0.4px; }
+        .header-desc { font-size: 8px; color: #d6e3d0; margin-top: 2px; }
 
-        /* Judul Kartu */
+        /* ============================ */
+        /* JUDUL                        */
+        /* ============================ */
         .card-title {
             text-align: center;
-            padding: 10px 12px;
+            padding: 6px 10px;
             background-color: #f4f8ee;
             border-bottom: 1px solid #dce6d3;
         }
-        .card-title h2 { font-size: 14px; color: #0d4a36; font-weight: bold; letter-spacing: 1px; }
-        .card-title p { font-size: 9px; color: #617064; margin-top: 2px; }
+        .card-title h2 { font-size: 12px; color: #0d4a36; font-weight: bold; letter-spacing: 0.8px; }
+        .card-title p { font-size: 8px; color: #617064; margin-top: 1px; }
 
-        .body { padding: 16px 20px; }
+        .body { padding: 10px 14px 12px 14px; }
 
-        /* Nomor Pendaftaran */
+        /* ============================ */
+        /* NOMOR PENDAFTARAN            */
+        /* ============================ */
         .nomor-box {
             background-color: #f4f8ee;
             border: 1px dashed #5d9f3f;
-            border-radius: 6px;
-            padding: 10px;
+            border-radius: 5px;
+            padding: 6px;
             text-align: center;
-            margin-bottom: 14px;
+            margin-bottom: 8px;
+            page-break-inside: avoid;
         }
-        .nomor-label { font-size: 9px; color: #699944; text-transform: uppercase; letter-spacing: 1px; font-weight: bold; }
-        .nomor-value { font-family: DejaVu Sans Mono, monospace; font-size: 18px; font-weight: bold; color: #0d4a36; letter-spacing: 1px; margin-top: 3px; }
+        .nomor-label {
+            font-size: 8px;
+            color: #699944;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            font-weight: bold;
+        }
+        .nomor-value {
+            font-family: DejaVu Sans Mono, monospace;
+            font-size: 14px;
+            font-weight: bold;
+            color: #0d4a36;
+            letter-spacing: 0.8px;
+            margin-top: 2px;
+        }
 
-        /* Data Peserta (Full Width) */
-        .info-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
+        /* ============================ */
+        /* DATA PESERTA                 */
+        /* ============================ */
+        .info-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 8px;
+            page-break-inside: avoid;
+        }
         .info-table td {
-            padding: 4px 0;
+            padding: 2px 0;
             vertical-align: top;
-            font-size: 11px;
+            font-size: 10px;
             border-bottom: 1px solid #f3f4f6;
         }
         .info-table tr:last-child td { border-bottom: none; }
@@ -87,110 +135,169 @@
         .info-table .colon { width: 3%; text-align: center; font-weight: bold; color: #244535; }
         .info-table .value { font-weight: bold; color: #244535; }
 
-        /* Jadwal Ujian */
+        /* ============================ */
+        /* BOX AKUN LOGIN               */
+        /* ============================ */
+        .akun-box {
+            background-color: #eef6ff;
+            border: 1px solid #9dc4e8;
+            border-radius: 5px;
+            padding: 7px 12px;
+            margin-bottom: 8px;
+            page-break-inside: avoid;
+        }
+        .akun-title {
+            font-size: 8px;
+            color: #1e4d7b;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
+        .akun-table { width: 100%; border-collapse: collapse; }
+        .akun-table td { padding: 2px 0; font-size: 10px; }
+        .akun-table .label { width: 33%; color: #1e4d7b; }
+        .akun-table .colon { width: 3%; text-align: center; font-weight: bold; color: #0d3a5c; }
+        .akun-table .value { font-weight: bold; color: #0d3a5c; }
+        .akun-table .value-mono {
+            font-family: DejaVu Sans Mono, monospace;
+            letter-spacing: 1px;
+        }
+        .akun-note {
+            font-size: 8px;
+            color: #1e4d7b;
+            margin-top: 4px;
+            line-height: 1.4;
+            border-top: 1px dashed #9dc4e8;
+            padding-top: 4px;
+        }
+
+        /* ============================ */
+        /* JADWAL UJIAN                 */
+        /* ============================ */
         .jadwal-box {
             background-color: #fff8dd;
             border: 1px solid #d8ae45;
-            border-radius: 6px;
-            padding: 10px 14px;
-            margin-bottom: 14px;
+            border-radius: 5px;
+            padding: 7px 12px;
+            margin-bottom: 8px;
+            page-break-inside: avoid;
         }
-        .jadwal-title { font-size: 9px; color: #805500; text-transform: uppercase; letter-spacing: 1px; font-weight: bold; margin-bottom: 6px; }
+        .jadwal-title {
+            font-size: 8px;
+            color: #805500;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            font-weight: bold;
+            margin-bottom: 4px;
+        }
         .jadwal-table { width: 100%; border-collapse: collapse; }
-        .jadwal-table td { padding: 2px 0; font-size: 11px; }
+        .jadwal-table td { padding: 1px 0; font-size: 10px; }
         .jadwal-table .label { width: 33%; color: #805500; }
         .jadwal-table .colon { width: 3%; text-align: center; font-weight: bold; color: #76530d; }
         .jadwal-table .value { font-weight: bold; color: #76530d; }
 
-        /* Catatan Penting */
+        /* ============================ */
+        /* CATATAN PENTING              */
+        /* ============================ */
         .catatan {
             background-color: #fff0ea;
             border: 1px solid #f2c1ae;
-            border-radius: 6px;
-            padding: 10px 14px;
-            font-size: 10px;
-            line-height: 1.5;
+            border-radius: 5px;
+            padding: 7px 12px;
+            font-size: 9px;
+            line-height: 1.45;
             color: #963d21;
-            margin-bottom: 16px;
+            margin-bottom: 10px;
+            page-break-inside: avoid;
         }
         .catatan strong { color: #7a2f19; }
-        .catatan ul { margin-left: 16px; margin-top: 4px; }
+        .catatan ul { margin-left: 14px; margin-top: 2px; }
+        .catatan li { margin-bottom: 0; }
 
-        /* Area Bawah: Foto & TTD Vertikal */
+        /* ============================ */
+        /* AREA BAWAH: FOTO & TTD       */
+        /* ============================ */
         .bottom-area {
             border-top: 1px solid #e5e7eb;
-            padding-top: 16px;
+            padding-top: 10px;
             width: 100%;
             border-collapse: collapse;
+            page-break-inside: avoid;
         }
         .foto-col {
-            width: 170px;
+            width: 130px;
             vertical-align: middle;
         }
         .foto-box {
-            width: 150px;
-            height: 200px;
+            width: 110px;
+            height: 148px;
             border: 2px solid #0d4a36;
-            border-radius: 6px;
-            padding: 4px;
+            border-radius: 5px;
+            padding: 3px;
             background-color: #f8faf5;
             text-align: center;
             vertical-align: middle;
         }
         .foto-box img {
-            max-width: 140px;
-            max-height: 190px;
+            max-width: 102px;
+            max-height: 140px;
             width: auto;
             height: auto;
             display: inline-block;
         }
         .foto-fallback {
             width: 100%;
-            height: 190px;
-            line-height: 190px;
+            height: 140px;
+            line-height: 140px;
             color: #9ca3af;
-            font-size: 10px;
+            font-size: 9px;
             text-align: center;
         }
 
-        /* Kolom TTD Vertikal */
         .ttd-col {
             vertical-align: middle;
             text-align: right;
-            padding-right: 25px;
+            padding-right: 18px;
         }
         .ttd-wrapper {
             display: inline-block;
             text-align: center;
-            width: 230px;
-            font-size: 10px;
+            width: 200px;
+            font-size: 9px;
             color: #244535;
         }
-        .ttd-block-top {
-            margin-bottom: 24px;
-        }
-        .ttd-role {
-            margin-bottom: 52px;
-        }
+        .ttd-block-top { margin-bottom: 16px; }
+        .ttd-role { margin-bottom: 36px; }
         .ttd-name {
-            padding-top: 4px;
+            padding-top: 3px;
             font-weight: bold;
-            width: 210px;
+            width: 190px;
             margin: 0 auto;
         }
 
-        /* Footer */
+        /* ============================ */
+        /* FOOTER                       */
+        /* ============================ */
         .footer {
             border-top: 1px solid #dce6d3;
-            margin-top: 16px;
-            padding-top: 8px;
-            font-size: 8.5px;
+            margin-top: 10px;
+            padding-top: 5px;
+            font-size: 8px;
             color: #617064;
             text-align: center;
+            page-break-inside: avoid;
         }
     </style>
 </head>
 <body>
+
+@php
+    // Password default = tanggal lahir (DDMMYYYY)
+    $passwordDefault = $pendaftaran->tanggal_lahir
+        ? $pendaftaran->tanggal_lahir->format('dmY')
+        : null;
+@endphp
 
 <div class="wrapper">
     <div class="card">
@@ -273,12 +380,34 @@
                     <td class="colon">:</td>
                     <td class="value">{{ $pendaftaran->no_whatsapp }}</td>
                 </tr>
-                <tr>
-                    <td class="label">Email Akun</td>
-                    <td class="colon">:</td>
-                    <td class="value">{{ $user->email }}</td>
-                </tr>
             </table>
+
+            {{-- BOX AKUN LOGIN SISWA --}}
+            <div class="akun-box">
+                <div class="akun-title">Akun Login Siswa</div>
+                <table class="akun-table">
+                    <tr>
+                        <td class="label">Email</td>
+                        <td class="colon">:</td>
+                        <td class="value">{{ $user->email }}</td>
+                    </tr>
+                    <tr>
+                        <td class="label">Password</td>
+                        <td class="colon">:</td>
+                        <td class="value value-mono">
+                            @if($passwordDefault)
+                                {{ $passwordDefault }}
+                            @else
+                                <span style="color: #b91c1c; font-weight: normal;">Tanggal lahir belum diisi</span>
+                            @endif
+                        </td>
+                    </tr>
+                </table>
+                <div class="akun-note">
+                    <strong>Catatan:</strong> Password default = tanggal lahir format <strong>DDMMYYYY</strong>.
+                    Wajib ganti password setelah login pertama.
+                </div>
+            </div>
 
             {{-- JADWAL UJIAN --}}
             <div class="jadwal-box">
@@ -310,10 +439,9 @@
                 </ul>
             </div>
 
-            {{-- AREA BAWAH: FOTO (KIRI) & TANDA TANGAN VERTIKAL (KANAN) --}}
+            {{-- AREA BAWAH: FOTO & TTD --}}
             <table class="bottom-area">
                 <tr>
-                    {{-- Foto Siswa --}}
                     <td class="foto-col">
                         <div class="foto-box">
                             @if(!empty($foto_base64))
@@ -324,17 +452,16 @@
                         </div>
                     </td>
 
-                    {{-- Tanda Tangan Vertikal (Atas-Bawah) --}}
                     <td class="ttd-col">
                         <div class="ttd-wrapper">
                             {{-- Panitia (Atas) --}}
                             <div class="ttd-block-top">
                                 <div class="ttd-role">Panitia SPMB,</div>
-                                <table style="width: 210px; margin: 0 auto; border-collapse: collapse;">
+                                <table style="width: 190px; margin: 0 auto; border-collapse: collapse;">
                                     <tr>
-                                        <td style="text-align: left; font-weight: bold; padding-top: 4px; color: #244535;">(</td>
-                                        <td style="text-align: center; font-weight: bold; padding-top: 4px; color: #d1d5db; letter-spacing: 1px;">...........................................</td>
-                                        <td style="text-align: right; font-weight: bold; padding-top: 4px; color: #244535;">)</td>
+                                        <td style="text-align: left; font-weight: bold; padding-top: 3px; color: #244535;">(</td>
+                                        <td style="text-align: center; font-weight: bold; padding-top: 3px; color: #d1d5db; letter-spacing: 0.8px;">.....................................</td>
+                                        <td style="text-align: right; font-weight: bold; padding-top: 3px; color: #244535;">)</td>
                                     </tr>
                                 </table>
                             </div>
