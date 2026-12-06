@@ -149,6 +149,7 @@ Route::middleware(['auth', 'admin'])
         Route::get('/cbt/monitor', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'index'])->name('cbt.monitor');
         Route::get('/cbt/monitor/list-data', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'listData'])->name('cbt.monitor.list-data');
         Route::post('/cbt/monitor/buka-massal', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'bukaMassal'])->name('cbt.monitor.buka-massal');
+        Route::post('/cbt/monitor/buka-terpilih', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'bukaTerpilih'])->name('cbt.monitor.buka-terpilih'); // <-- BARU
         Route::get('/cbt/monitor/buka-satuan/{pendaftaran}', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'bukaSatuan'])->name('cbt.monitor.buka-satuan');
         Route::post('/cbt/monitor/{sesi}/paksa-selesai', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'paksaSelesai'])->name('cbt.monitor.paksa-selesai');
 

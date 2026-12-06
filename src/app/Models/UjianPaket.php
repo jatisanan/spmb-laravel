@@ -11,8 +11,9 @@ class UjianPaket extends Model
 
     protected $fillable = [
         'jenjang_id',
+        'skala_angket',
         'judul',
-        'kategori_ujian', // <-- TAMBAHKAN BARIS INI
+        'kategori_ujian',
         'deskripsi',
         'durasi_menit',
         'acak_soal',

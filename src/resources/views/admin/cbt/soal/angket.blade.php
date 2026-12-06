@@ -9,7 +9,7 @@
     modalEditSoal: false,
     editUrl: '',
     editSoal: {},
-    globalSkala: '{{ $paket->soals->first()->bobot_nilai ?? 4 }}',
+    globalSkala: '{{ $paket->skala_angket ?? 4 }}',
     bukaEditSoal(soal, url) {
         this.editSoal = Object.assign({}, soal);
         this.editUrl = url;
@@ -46,8 +46,8 @@
         <form method="POST" action="{{ route('admin.cbt.soal.angket.skala-global', $paket) }}" class="flex items-center gap-2">
             @csrf
             <select name="bobot_nilai" x-model="globalSkala" class="rounded-xl border border-purple-300 bg-white px-3 py-1.5 text-xs font-bold text-purple-900 focus:ring-2 focus:ring-purple-400">
-                <option value="4" {{ ($paket->soals->first()->bobot_nilai ?? 4) == 4 ? 'selected' : '' }}>Skala Likert (1 - 4)</option>
-                <option value="5" {{ ($paket->soals->first()->bobot_nilai ?? 4) == 5 ? 'selected' : '' }}>Skala Likert (1 - 5)</option>
+                <option value="4" {{ ($paket->skala_angket ?? 4) == 4 ? 'selected' : '' }}>Skala Likert (1 - 4)</option>
+                <option value="5" {{ ($paket->skala_angket ?? 4) == 5 ? 'selected' : '' }}>Skala Likert (1 - 5)</option>
             </select>
             <button type="submit" class="rounded-xl bg-purple-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-purple-800 transition">
                 Terapkan ke Semua Soal
@@ -137,7 +137,7 @@
                             <div class="flex items-center gap-2 flex-wrap">
                                 <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0d4a36] text-xs font-bold text-white">{{ $idx + 1 }}</span>
                                 <span class="rounded-full bg-purple-100 px-2.5 py-0.5 text-[11px] font-bold text-purple-800">
-                                    Skala Likert (1 - {{ $soal->bobot_nilai ?? 4 }})
+                                    Skala Likert (1 - {{ $soal->bobot_nilai ?? $paket->skala_angket ?? 4 }})
                                 </span>
                                 <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold {{ ($soal->sifat ?? 'positif') === 'positif' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800' }}">
                                     {{ ($soal->sifat ?? 'positif') === 'positif' ? 'Positif (Favorable)' : 'Negatif (Unfavorable)' }}
@@ -165,8 +165,9 @@
                             </div>
                         @endif
 
-                        <div class="grid grid-cols-2 {{ $soal->bobot_nilai == 5 ? 'sm:grid-cols-5' : 'sm:grid-cols-4' }} gap-2 text-xs pt-1">
-                            @if($soal->bobot_nilai == 5)
+                            @php $skalaSoal = $soal->bobot_nilai ?? $paket->skala_angket ?? 4; @endphp
+                            <div class="grid grid-cols-2 {{ $skalaSoal == 5 ? 'sm:grid-cols-5' : 'sm:grid-cols-4' }} gap-2 text-xs pt-1">
+                                @if($skalaSoal == 5)
                                 <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]"><span class="block font-bold text-[#0d4a36]">Skor 1</span> Sangat Tidak Setuju</div>
                                 <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]"><span class="block font-bold text-[#0d4a36]">Skor 2</span> Tidak Setuju</div>
                                 <div class="rounded-lg border border-[#edf0e9] bg-[#fbfdf9] p-2 text-center text-[#365143]"><span class="block font-bold text-[#0d4a36]">Skor 3</span> Netral</div>

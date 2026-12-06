@@ -27,38 +27,45 @@ class MonitorUjianController extends Controller
      */
     public function listData(Request $request)
     {
-        // Muat pendaftar beserta relasi jenjang, paket soal, dan sesi ujian
-        $query = Pendaftaran::with(['jenjang', 'ujianPakets', 'ujianSesis'])
-            ->whereIn('status_ujian', ['Terjadwal', 'Ujian Dibuka']);
+        // Hitung total global (tanpa terpengaruh filter status/pencarian)
+        $baseQuery = Pendaftaran::whereIn('status_ujian', ['Terjadwal', 'Ujian Dibuka']);
+        
+        if ($request->filled('jenjang_id')) {
+            $baseQuery->where('jenjang_id', $request->jenjang_id);
+        }
 
-        // Filter pencarian nama / nomor pendaftaran
+        $totalAll = (clone $baseQuery)->count();
+        $totalTerjadwal = (clone $baseQuery)->where('status_ujian', 'Terjadwal')->count();
+        $totalDibuka = (clone $baseQuery)->where('status_ujian', 'Ujian Dibuka')->count();
+
+        // Query untuk data tabel yang akan ditampilkan
+        $query = clone $baseQuery;
+        
         if ($request->filled('q')) {
             $q = $request->q;
-            $query->where(function($sub) use ($q) {
+            $query->where(function ($sub) use ($q) {
                 $sub->where('nama_lengkap', 'like', "%{$q}%")
                     ->orWhere('nomor_pendaftaran', 'like', "%{$q}%");
             });
         }
 
-        // Filter berdasarkan jenjang
         if ($request->filled('jenjang_id')) {
             $query->where('jenjang_id', $request->jenjang_id);
         }
 
-        $pendaftars = $query->latest()->get();
+        if ($request->filled('status_ujian') && in_array($request->status_ujian, ['Terjadwal', 'Ujian Dibuka'])) {
+            $query->where('status_ujian', $request->status_ujian);
+        }
+
+        $pendaftars = $query->with(['jenjang', 'ujianPakets', 'ujianSesis'])->latest()->get();
 
         $data = $pendaftars->map(function ($p) {
             $sesis = $p->ujianSesis ?? collect();
             $paketAssigned = $p->ujianPakets ?? collect();
-            
-            $totalBenar = $sesis->sum('jumlah_benar');
-            $totalSalah = $sesis->sum('jumlah_salah');
-            $totalKosong = $sesis->sum('jumlah_kosong');
-            
+
             $avgSkor = $sesis->count() > 0 ? $sesis->avg('skor_akhir') : 0;
             $skorFormatted = $avgSkor > 0 ? number_format($avgSkor, 1, '.', '') . '%' : '—';
 
-            // Hitung total soal dan terjawab dari seluruh sesi
             $totalSoalAll = 0;
             $terjawabAll = 0;
             foreach ($sesis as $sesi) {
@@ -66,22 +73,19 @@ class MonitorUjianController extends Controller
                 $terjawabAll += $sesi->jawabans->filter(fn($j) => !empty($j->jawaban_dipilih) || !empty($j->jawaban_teks))->count();
             }
 
-            // Petakan tahapan paket dan ambil skor dari masing-masing sesi paket
             $tahapList = $paketAssigned->map(function ($paket) use ($sesis) {
                 $sesiPaket = $sesis->firstWhere('ujian_paket_id', $paket->id);
-                
-                // Tentukan tipe soal secara fleksibel
+
                 $tipes = [];
                 if ($paket->soals()->count() > 0) $tipes[] = 'Standar';
                 if (method_exists($paket, 'soalUraians') && $paket->soalUraians()->count() > 0) $tipes[] = 'Uraian';
                 if (method_exists($paket, 'soalsAngket') && $paket->soalsAngket()->count() > 0) $tipes[] = 'Angket';
                 $tipeSoalLabel = count($tipes) > 0 ? implode(', ', $tipes) : 'CBT';
 
-                // Ambil skor akhir dari sesi paket jika ada
                 $skorPaket = null;
                 if ($sesiPaket && $sesiPaket->status === 'selesai') {
-                    $skorPaket = fmod($sesiPaket->skor_akhir, 1) == 0 
-                        ? (int) $sesiPaket->skor_akhir 
+                    $skorPaket = fmod($sesiPaket->skor_akhir, 1) == 0
+                        ? (int) $sesiPaket->skor_akhir
                         : number_format($sesiPaket->skor_akhir, 1, '.', '');
                 }
 
@@ -116,9 +120,12 @@ class MonitorUjianController extends Controller
         });
 
         return response()->json([
-            'data' => $data,
-            'total' => $data->count(),
-            'timestamp' => now()->format('H:i:s')
+            'data'             => $data,
+            'total'            => $data->count(),
+            'global_total'     => $totalAll,
+            'global_terjadwal' => $totalTerjadwal,
+            'global_dibuka'    => $totalDibuka,
+            'timestamp'        => now()->format('H:i:s')
         ]);
     }
 
@@ -148,6 +155,43 @@ class MonitorUjianController extends Controller
         $query->update(['status_ujian' => 'Ujian Dibuka']);
 
         return back()->with('success', "Berhasil! Status ujian untuk {$count} peserta telah diubah menjadi 'Ujian Dibuka'.");
+    }
+
+    /**
+     * Buka ujian untuk peserta yang DIPILIH via checkbox (bukan seluruh jenjang).
+     */
+    public function bukaTerpilih(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'pendaftaran_ids'   => ['required', 'array', 'min:1'],
+            'pendaftaran_ids.*' => ['integer', 'exists:pendaftarans,id'],
+        ]);
+
+        // Filter HANYA peserta yang LAYAK dibuka:
+        // - status_ujian = Terjadwal (bukan yang sudah dibuka/selesai)
+        // - status_verifikasi = Terverifikasi (sudah lolos verifikasi)
+        // - pembayaran.status = Terverifikasi (sudah bayar)
+        $query = Pendaftaran::whereIn('id', $validated['pendaftaran_ids'])
+            ->where('status_ujian', 'Terjadwal')
+            ->where('status_verifikasi', 'Terverifikasi')
+            ->whereHas('pembayaran', function ($q) {
+                $q->where('status', 'Terverifikasi');
+            });
+
+        $jumlah = $query->update(['status_ujian' => 'Ujian Dibuka']);
+
+        $ditolak = count($validated['pendaftaran_ids']) - $jumlah;
+
+        if ($jumlah === 0) {
+            return back()->with('error', 'Tidak ada peserta terpilih yang memenuhi syarat (harus berstatus Terjadwal, terverifikasi, dan pembayaran terverifikasi).');
+        }
+
+        $msg = "Berhasil! {$jumlah} peserta terpilih telah dibuka ujiannya.";
+        if ($ditolak > 0) {
+            $msg .= " {$ditolak} peserta dilewati karena belum memenuhi syarat (pembayaran/verifikasi/status).";
+        }
+
+        return back()->with('success', $msg);
     }
 
     public function paksaSelesai(UjianSesi $sesi): RedirectResponse

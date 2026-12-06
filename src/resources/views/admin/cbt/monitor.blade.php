@@ -35,6 +35,14 @@
                 <i data-lucide="zap" class="h-3 w-3 text-[#e9d28b]"></i> Buka Ujian Serentak (Massal)
             </button>
 
+            <button type="button"
+                    @click="openModalTerpilih()"
+                    :disabled="selectedCount === 0"
+                    class="inline-flex items-center gap-1.5 rounded-xl bg-[#0d4a36] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#176346] disabled:opacity-40 disabled:cursor-not-allowed transition shadow-sm">
+                <i data-lucide="play" class="h-3 w-3 text-[#e9d28b]"></i>
+                Mulai Terpilih <span x-show="selectedCount > 0" x-text="'(' + selectedCount + ')'"></span>
+            </button>
+
             <button type="button" @click="autoRefresh = !autoRefresh" class="inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition" :class="autoRefresh ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-[#d6dccf] bg-white text-[#617064]'">
                 <span class="h-2 w-2 rounded-full" :class="autoRefresh ? 'bg-emerald-600' : 'bg-gray-400'"></span>
                 <span x-text="autoRefresh ? 'Auto: ON' : 'Auto: OFF'"></span>
@@ -49,7 +57,7 @@
 
     {{-- FILTER PENCARIAN & JENJANG --}}
     <div class="rounded-2xl border border-[#e1e9da] bg-white p-3.5 shadow-sm">
-        <div class="grid gap-3 sm:grid-cols-2">
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>
                 <label class="mb-1 block text-[11px] font-bold text-[#244535]">Cari Nama / No. Pendaftaran</label>
                 <input type="search" x-model.debounce.400ms="filterQ" @input="fetchData()" placeholder="Ketik nama santri..." class="field-control text-xs py-1.5">
@@ -62,6 +70,28 @@
                         <option value="{{ $j->id }}">{{ $j->nama }}</option>
                     @endforeach
                 </select>
+            </div>
+
+            {{-- Filter Status Ujian (Dilengkapi Badge Count dengan x-text) --}}
+            <div>
+                <label class="mb-1 block text-[11px] font-bold text-[#244535]">Filter Status Ujian</label>
+                <select x-model="filterStatus" @change="fetchData()" class="field-control text-xs py-1.5">
+                    <option value="" x-text="'Semua Status (' + totalPeserta + ')'"></option>
+                    <option value="Terjadwal" x-text="'Terjadwal (' + countTerjadwal + ')'"></option>
+                    <option value="Ujian Dibuka" x-text="'Ujian Dibuka (' + countDibuka + ')'"></option>
+                </select>
+            </div>
+
+            {{-- Pilih Semua --}}
+            <div class="flex items-end">
+                <label class="flex items-center gap-2 cursor-pointer text-xs font-bold text-[#244535] pb-1.5">
+                    <input type="checkbox"
+                        :checked="allEligibleSelected"
+                        @change="toggleSelectAll()"
+                        :disabled="eligibleIds.length === 0"
+                        class="h-4 w-4 rounded border-[#d6dccf] text-[#0d4a36] focus:ring-[#0d4a36] disabled:opacity-40 cursor-pointer">
+                    Pilih Semua (<span x-text="eligibleIds.length"></span>)
+                </label>
             </div>
         </div>
     </div>
@@ -78,8 +108,23 @@
 
         {{-- Daftar Card Slim Full-Width yang Auto-Update --}}
         <template x-for="item in pesertas" :key="item.id">
-            <div class="rounded-xl border border-[#dce6d3] bg-white shadow-2xs overflow-hidden transition hover:shadow-xs flex flex-col sm:flex-row items-center justify-between p-3 gap-3 w-full">
-                
+            <div class="rounded-xl border border-[#dce6d3] bg-white shadow-2xs overflow-hidden transition hover:shadow-xs flex flex-col sm:flex-row items-center justify-between p-3 gap-3 w-full"
+                 :class="selectedIds.includes(String(item.id)) ? 'ring-2 ring-[#5d9f3f] bg-[#f4f8ee]/30' : ''">
+
+                {{-- CHECKBOX --}}
+                <div class="flex items-center justify-center px-1 shrink-0">
+                    <template x-if="item.status_ujian === 'Terjadwal'">
+                        <input type="checkbox"
+                               :value="item.id"
+                               :checked="selectedIds.includes(String(item.id))"
+                               @change="toggleSelect(item.id)"
+                               class="h-4 w-4 rounded border-[#d6dccf] text-[#0d4a36] focus:ring-[#0d4a36] cursor-pointer">
+                    </template>
+                    <template x-if="item.status_ujian !== 'Terjadwal'">
+                        <span class="h-4 w-4 block"></span>
+                    </template>
+                </div>
+
                 {{-- Bagian Kiri: Identitas & Status --}}
                 <div class="sm:w-72 border-b sm:border-b-0 sm:border-r border-[#f0f4ec] flex flex-col justify-between w-full pb-2 sm:pb-0 sm:pr-3" :class="item.status_ujian === 'Ujian Dibuka' ? 'bg-[#f4f8ee]/40' : 'bg-white'">
                     <div class="flex items-center justify-between gap-2 mb-1">
@@ -95,7 +140,7 @@
                     </div>
                 </div>
 
-                {{-- Bagian Tengah: Kolom Paket Soal Real-Time (Kuning = Belum Mulai, Ungu = Dikerjakan, Hijau = Selesai + Skor) --}}
+                {{-- Bagian Tengah: Kolom Paket Soal Real-Time --}}
                 <div class="sm:flex-1 w-full flex items-center gap-2 overflow-x-auto py-0.5 px-0 sm:px-2">
                     <div class="flex flex-wrap items-center gap-2 w-full">
                         <template x-for="tahap in item.tahap_list" :key="tahap.judul_paket">
@@ -109,8 +154,6 @@
                                     <p class="font-bold text-[#0d4a36] text-[11px] truncate" x-text="tahap.judul_paket"></p>
                                     <p class="text-[9px] text-[#617064]" x-text="tahap.tipe_soal"></p>
                                 </div>
-                                
-                                {{-- Badge Status & Angka Update Otomatis --}}
                                 <div class="text-right shrink-0">
                                     <span class="rounded px-1.5 py-0.5 text-[9px] font-bold block shadow-2xs"
                                         :class="{
@@ -168,6 +211,41 @@
             </div>
         </div>
     </template>
+
+    {{-- MODAL MULAI TERPILIH --}}
+    <template x-teleport="body">
+        <div x-show="modalTerpilih" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-[1px] p-4">
+            <div @click.away="modalTerpilih = false" class="w-full max-w-md rounded-2xl bg-white shadow-2xl border border-[#dce6d3] overflow-hidden">
+                <div class="bg-[#0d4a36] px-6 py-5 text-white text-center">
+                    <h3 class="display-font text-lg font-bold">Mulai Ujian untuk Peserta Terpilih?</h3>
+                </div>
+                <div class="p-6 space-y-4">
+                    <form method="POST" action="{{ route('admin.cbt.monitor.buka-terpilih') }}" class="flex flex-col gap-3 pt-2">
+                        @csrf
+                        <template x-for="id in selectedIds" :key="id">
+                            <input type="hidden" name="pendaftaran_ids[]" :value="id">
+                        </template>
+
+                        <p class="text-xs text-[#365143]">
+                            Akan membuka ujian untuk
+                            <strong class="text-[#0d4a36]" x-text="selectedCount"></strong>
+                            peserta terpilih (status <em>Terjadwal</em> → <em>Ujian Dibuka</em>).
+                        </p>
+                        <p class="text-[11px] text-[#963d21] bg-[#fff0ea] border border-[#f2c1ae] rounded-lg p-2">
+                            Peserta yang sudah <em>Ujian Dibuka</em> atau <em>Sudah Ujian</em> tidak akan terpengaruh. Peserta yang belum terverifikasi / pembayaran belum OK juga akan dilewati otomatis.
+                        </p>
+
+                        <div class="flex gap-2.5 pt-1">
+                            <button type="button" @click="modalTerpilih = false" class="flex-1 rounded-xl border border-[#d6dccf] px-4 py-2.5 text-xs font-bold text-[#365143]">Batal</button>
+                            <button type="submit" class="flex-1 rounded-xl bg-[#0d4a36] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#176346]">
+                                Ya, Mulai (<span x-text="selectedCount"></span>)
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </template>
 </div>
 
 <script>
@@ -175,37 +253,96 @@ function cbtMonitorTable() {
     return {
         pesertas: [],
         totalPeserta: 0,
+        
+        // State baru untuk count global dari backend
+        countGlobalTerjadwal: 0,
+        countGlobalDibuka: 0,
+
         lastUpdate: '--:--:--',
         loading: false,
         autoRefresh: true,
         filterQ: '',
         filterJenjang: '',
+        filterStatus: '', 
         modalMassal: false,
+        selectedIds: [],
+        modalTerpilih: false,
 
+        get selectedCount() {
+            return this.selectedIds.length;
+        },
+        
+        // Gunakan variabel global untuk dropdown
+        get countTerjadwal() {
+            return this.countGlobalTerjadwal;
+        },
+        get countDibuka() {
+            return this.countGlobalDibuka;
+        },
+
+        get eligibleIds() {
+            return this.pesertas
+                .filter(p => p.status_ujian === 'Terjadwal')
+                .map(p => String(p.id));
+        },
+        get allEligibleSelected() {
+            if (this.eligibleIds.length === 0) return false;
+            return this.eligibleIds.every(id => this.selectedIds.includes(id));
+        },
+
+        toggleSelectAll() {
+            if (this.allEligibleSelected) {
+                this.selectedIds = [];
+            } else {
+                this.selectedIds = [...this.eligibleIds];
+            }
+        },
+        toggleSelect(id) {
+            id = String(id);
+            const idx = this.selectedIds.indexOf(id);
+            if (idx > -1) {
+                this.selectedIds.splice(idx, 1);
+            } else {
+                this.selectedIds.push(id);
+            }
+        },
+        openModalTerpilih() {
+            if (this.selectedCount === 0) return;
+            this.modalTerpilih = true;
+        },
         init() {
             this.fetchData();
             setInterval(() => {
-                if (this.autoRefresh && !this.modalMassal) {
+                if (this.autoRefresh && !this.modalMassal && !this.modalTerpilih) {
                     this.fetchData();
                 }
             }, 5000);
         },
-
         async fetchData() {
             this.loading = true;
             try {
                 const params = new URLSearchParams({
                     q: this.filterQ,
                     jenjang_id: this.filterJenjang,
+                    status_ujian: this.filterStatus,   
                 });
                 const res = await fetch(`{{ route('admin.cbt.monitor.list-data') }}?${params.toString()}`, {
                     headers: { 'Accept': 'application/json' }
                 });
                 const json = await res.json();
-                this.pesertas = json.data || [];
-                this.totalPeserta = json.total || 0;
-                this.lastUpdate = json.timestamp || '--:--:--';
                 
+                this.pesertas = json.data || [];
+                this.totalPeserta = json.global_total || 0; // Total keseluruhan global
+                
+                // Simpan count global ke state Alpine
+                this.countGlobalTerjadwal = json.global_terjadwal || 0;
+                this.countGlobalDibuka = json.global_dibuka || 0;
+
+                this.lastUpdate = json.timestamp || '--:--:--';
+
+                const eligible = this.eligibleIds;
+                this.selectedIds = this.selectedIds.filter(id => eligible.includes(id));
+
                 if (window.lucide) {
                     setTimeout(() => lucide.createIcons(), 50);
                 }

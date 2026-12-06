@@ -16,7 +16,7 @@ class SoalAngketController extends Controller
             'pertanyaan'  => 'required|string',
             'gambar'      => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'bobot_nilai' => 'required|in:4,5',
-            'sifat'       => 'required|in:positif,negatif', // <-- Validasi sifat wajib ada
+            'sifat'       => 'required|in:positif,negatif',
         ]);
 
         $pathGambar = null;
@@ -30,9 +30,14 @@ class SoalAngketController extends Controller
             'pertanyaan'  => $data['pertanyaan'],
             'gambar'      => $pathGambar,
             'bobot_nilai' => $data['bobot_nilai'],
-            'sifat'       => $data['sifat'], // <-- Simpan ke database
+            'sifat'       => $data['sifat'],
             'urutan'      => $nextUrutan,
         ]);
+
+        // Sinkronkan skala paket dengan soal yang baru dibuat
+        if ((int) $paket->skala_angket !== (int) $data['bobot_nilai']) {
+            $paket->update(['skala_angket' => $data['bobot_nilai']]);
+        }
 
         return back()->with('success', "Pernyataan Angket nomor {$nextUrutan} berhasil ditambahkan.");
     }
@@ -44,14 +49,14 @@ class SoalAngketController extends Controller
             'gambar'       => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'hapus_gambar' => 'nullable|boolean',
             'bobot_nilai'  => 'required|in:4,5',
-            'sifat'        => 'required|in:positif,negatif', // <-- Validasi sifat wajib ada
+            'sifat'        => 'required|in:positif,negatif',
         ]);
 
         if ($request->boolean('hapus_gambar') && $soal->gambar) {
             Storage::disk('public')->delete($soal->gambar);
             $soal->gambar = null;
         }
-        
+
         if ($request->hasFile('gambar')) {
             if ($soal->gambar) {
                 Storage::disk('public')->delete($soal->gambar);
@@ -63,8 +68,11 @@ class SoalAngketController extends Controller
             'pertanyaan'  => $data['pertanyaan'],
             'gambar'      => $soal->gambar,
             'bobot_nilai' => $data['bobot_nilai'],
-            'sifat'       => $data['sifat'], // <-- Perbarui ke database
+            'sifat'       => $data['sifat'],
         ]);
+
+        // Sinkronkan skala paket dengan soal yang baru saja di-update
+        $soal->paket()->update(['skala_angket' => $data['bobot_nilai']]);
 
         return back()->with('success', 'Pernyataan Angket berhasil diperbarui.');
     }
@@ -85,8 +93,12 @@ class SoalAngketController extends Controller
             'bobot_nilai' => 'required|in:4,5',
         ]);
 
+        // 1. Simpan skala default di level paket (permanen, walau soal kosong)
+        $paket->update(['skala_angket' => $data['bobot_nilai']]);
+
+        // 2. Sinkronkan ke semua soal yang sudah ada
         $paket->soalsAngket()->update([
-            'bobot_nilai' => $data['bobot_nilai']
+            'bobot_nilai' => $data['bobot_nilai'],
         ]);
 
         return back()->with('success', 'Skala penilaian berhasil diseragamkan untuk semua butir soal.');
