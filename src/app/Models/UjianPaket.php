@@ -75,6 +75,11 @@ class UjianPaket extends Model
         return $this->hasMany(UjianSoalUraian::class, 'ujian_paket_id');
     }
 
+    public function soalsChecklist()
+    {
+        return $this->hasMany(UjianSoalChecklist::class, 'ujian_paket_id')->orderBy('urutan')->orderBy('id');
+    }
+
     public function gelombangPakets()
     {
         return $this->hasMany(GelombangUjianPaket::class, 'ujian_paket_id');

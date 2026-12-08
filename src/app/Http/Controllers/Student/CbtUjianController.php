@@ -26,6 +26,7 @@ class CbtUjianController extends Controller
                 'ujianPakets.soalsBenarSalah',
                 'ujianPakets.soalsAngket',
                 'ujianPakets.soalUraians',
+                'ujianPakets.soalsChecklist', // ✅ CHECKLIST
                 'ujianSesis'
             ])
             ->first();
@@ -50,11 +51,10 @@ class CbtUjianController extends Controller
         }
 
         $gelombang = $pendaftaran->gelombang;
-        $paketUjians = $pendaftaran->ujianPakets()->with(['soals', 'soalsPgKompleks', 'soalsBenarSalah', 'soalsAngket', 'soalUraians'])->get();
+        $paketUjians = $pendaftaran->ujianPakets()->with(['soals', 'soalsPgKompleks', 'soalsBenarSalah', 'soalsAngket', 'soalUraians', 'soalsChecklist'])->get(); // ✅ CHECKLIST
 
-        
         if ($paketUjians->isEmpty() && $gelombang) {
-            $gelombangPakets = $gelombang->gelombangPakets()->with(['paket.soals', 'paket.soalsPgKompleks', 'paket.soalsBenarSalah', 'paket.soalsAngket', 'paket.soalUraians'])->get();
+            $gelombangPakets = $gelombang->gelombangPakets()->with(['paket.soals', 'paket.soalsPgKompleks', 'paket.soalsBenarSalah', 'paket.soalsAngket', 'paket.soalUraians', 'paket.soalsChecklist'])->get(); // ✅ CHECKLIST
             $paketUjians = $gelombangPakets->pluck('paket');
         }
 
@@ -111,7 +111,7 @@ class CbtUjianController extends Controller
         }
 
         $paketId = $request->input('ujian_paket_id');
-        $paket = UjianPaket::with(['soals', 'soalsPgKompleks', 'soalsBenarSalah', 'soalsAngket', 'soalUraians'])->find($paketId);
+        $paket = UjianPaket::with(['soals', 'soalsPgKompleks', 'soalsBenarSalah', 'soalsAngket', 'soalUraians', 'soalsChecklist'])->find($paketId); // ✅ CHECKLIST
 
         if (! $paket) {
             return redirect()->route('student.cbt.lobby')->with('error', 'Data paket ujian tidak ditemukan.');
@@ -144,6 +144,10 @@ class CbtUjianController extends Controller
         }
         foreach ($paket->soalUraians as $soal) {
             $semuaSoal->push(['jenis' => 'uraian', 'model' => $soal, 'urutan' => $soal->urutan ?? 999]);
+        }
+        // ✅ CHECKLIST
+        foreach ($paket->soalsChecklist as $soal) {
+            $semuaSoal->push(['jenis' => 'checklist', 'model' => $soal, 'urutan' => $soal->urutan ?? 0]);
         }
 
         $soalsFinal = $paket->acak_soal
@@ -206,7 +210,7 @@ class CbtUjianController extends Controller
             return redirect()->route('student.cbt.lobby')->with('error', 'Ujian pada sesi ini sudah selesai.');
         }
 
-        $paket = $sesi->paket()->with(['soals', 'soalsPgKompleks', 'soalsBenarSalah', 'soalsAngket', 'soalUraians'])->first();
+        $paket = $sesi->paket()->with(['soals', 'soalsPgKompleks', 'soalsBenarSalah', 'soalsAngket', 'soalUraians', 'soalsChecklist'])->first(); // ✅ CHECKLIST
 
         if (! $paket) {
             return redirect()->route('student.cbt.lobby')->with('error', 'Paket ujian tidak ditemukan.');
@@ -294,7 +298,7 @@ class CbtUjianController extends Controller
                 'kunci_jawaban'   => $kunciNorm,
                 'bobot_nilai'     => $model->bobot_nilai ?? 1,
             ];
-        }   
+        }
 
         if ($jenis === 'angket') {
             $skala = in_array((int) ($model->bobot_nilai ?? 5), [4, 5], true)
@@ -307,6 +311,21 @@ class CbtUjianController extends Controller
                 'skala'       => $skala,
                 'sifat'       => ($model->sifat ?? 'positif') === 'negatif' ? 'negatif' : 'positif',
                 'bobot_nilai' => $skala,
+            ];
+        }
+
+        // ✅ CHECKLIST
+        if ($jenis === 'checklist') {
+            $rawItems = $model->items_json ?? [];
+            while (is_string($rawItems)) {
+                $rawItems = json_decode($rawItems, true);
+            }
+
+            return [
+                'jenis'      => 'checklist',
+                'pertanyaan' => $model->pertanyaan,
+                'gambar'     => $model->gambar ?? null,
+                'items'      => is_array($rawItems) ? array_values($rawItems) : [],
             ];
         }
 
@@ -341,6 +360,10 @@ class CbtUjianController extends Controller
         }
         foreach ($paket->soalUraians as $s) {
             $semuaSoal->push(['model' => $s, 'jenis' => 'uraian']);
+        }
+        // ✅ CHECKLIST
+        foreach ($paket->soalsChecklist as $s) {
+            $semuaSoal->push(['model' => $s, 'jenis' => 'checklist']);
         }
 
         if ($paket->acak_soal) {
@@ -504,6 +527,11 @@ class CbtUjianController extends Controller
             foreach ($sesi->jawabans as $jwb) {
                 $snapshot = $jwb->snapshot_soal ?? [];
                 $jenis = $snapshot['jenis'] ?? 'pilihan_ganda';
+
+                // ✅ CHECKLIST (rekap & grafik saja, tanpa skor benar/salah)
+                if ($jenis === 'checklist') {
+                    continue;
+                }
 
                 // 1. URAIAN (dinilai manual)
                 if ($jenis === 'uraian') {

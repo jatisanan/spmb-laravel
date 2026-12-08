@@ -19,7 +19,14 @@ class UjianPaketController extends Controller
             ->orderBy('urutan')
             ->with(['ujianPakets' => function ($q) {
                 // Muat count dari seluruh jenis relasi soal agar tidak 0
-                $q->withCount(['soals', 'soalsPgKompleks', 'soalsBenarSalah', 'soalsAngket', 'soalUraians'])
+                $q->withCount([
+                        'soals',
+                        'soalsPgKompleks',
+                        'soalsBenarSalah',
+                        'soalsAngket',
+                        'soalUraians',
+                        'soalsChecklist', // ✅ CHECKLIST
+                    ])
                   ->orderByDesc('created_at');
             }])
             ->get();
@@ -27,12 +34,13 @@ class UjianPaketController extends Controller
         // Transformasi untuk menjumlahkan total seluruh jenis soal pada setiap paket
         foreach ($jenjangs as $jenjang) {
             foreach ($jenjang->ujianPakets as $paket) {
-                $paket->soals_count = 
-                    ($paket->soals_count ?? 0) + 
-                    ($paket->soals_pg_kompleks_count ?? 0) + 
-                    ($paket->soals_benar_salah_count ?? 0) + 
-                    ($paket->soals_angket_count ?? 0) + 
-                    ($paket->soal_uraians_count ?? 0);
+                $paket->soals_count =
+                    ($paket->soals_count ?? 0) +
+                    ($paket->soals_pg_kompleks_count ?? 0) +
+                    ($paket->soals_benar_salah_count ?? 0) +
+                    ($paket->soals_angket_count ?? 0) +
+                    ($paket->soal_uraians_count ?? 0) +
+                    ($paket->soals_checklist_count ?? 0); // ✅ CHECKLIST
             }
         }
 
@@ -113,12 +121,12 @@ class UjianPaketController extends Controller
                 $paket->load(['jenjang', 'soalsPgKompleks' => fn($q) => $q->orderBy('urutan')->orderBy('id')]);
                 $paket->setRelation('soals', $paket->soalsPgKompleks);
                 return view('admin.cbt.soal.pg_kompleks', compact('paket', 'isSma', 'opsiList'));
-            
+
             case 'benar_salah':
                 $paket->load(['jenjang', 'soalsBenarSalah' => fn($q) => $q->orderBy('urutan')->orderBy('id')]);
                 $paket->setRelation('soals', $paket->soalsBenarSalah);
                 return view('admin.cbt.soal.benar_salah', compact('paket', 'isSma'));
-            
+
             case 'angket':
                 $paket->load(['jenjang', 'soalsAngket' => fn($q) => $q->orderBy('urutan')->orderBy('id')]);
                 $paket->setRelation('soals', $paket->soalsAngket);
@@ -128,7 +136,13 @@ class UjianPaketController extends Controller
                 $paket->load(['jenjang', 'soalUraians' => fn($q) => $q->orderBy('urutan')->orderBy('id')]);
                 $paket->setRelation('soals', $paket->soalUraians);
                 return view('admin.cbt.soal.uraian', compact('paket', 'isSma'));
-            
+
+            // ✅ CHECKLIST
+            case 'checklist':
+                $paket->load(['jenjang', 'soalsChecklist' => fn($q) => $q->orderBy('urutan')->orderBy('id')]);
+                $paket->setRelation('soals', $paket->soalsChecklist);
+                return view('admin.cbt.soal.checklist', compact('paket', 'isSma'));
+
             case 'pilihan_ganda':
             default:
                 $paket->load(['jenjang', 'soals' => fn($q) => $q->orderBy('urutan')->orderBy('id')]);
@@ -186,6 +200,7 @@ class UjianPaketController extends Controller
             'soalsBenarSalah',
             'soalsAngket',
             'soalUraians',
+            'soalsChecklist', // ✅ CHECKLIST
         ]);
 
         $pendaftaran = new \App\Models\Pendaftaran([
@@ -302,6 +317,29 @@ class UjianPaketController extends Controller
                     'pertanyaan'  => $soal->pertanyaan,
                     'gambar'      => $soal->gambar ?? null,
                     'bobot_nilai' => $soal->bobot ?? $soal->bobot_nilai ?? 1,
+                ],
+            ]);
+        }
+
+        // ✅ CHECKLIST
+        foreach ($paket->soalsChecklist ?? collect() as $idx => $soal) {
+            $rawItems = $soal->items_json ?? [];
+            while (is_string($rawItems)) {
+                $rawItems = json_decode($rawItems, true);
+            }
+            $items->push((object) [
+                'id'              => $soal->id ?? ('chk-' . $idx),
+                'nomor_urut'      => $soal->urutan ?? ($items->count() + 1),
+                'jawaban_dipilih' => [],
+                'jawaban_teks'    => '',
+                'ragu_ragu'       => false,
+                'urutan_opsi'     => null,
+                'soal'            => $soal,
+                'snapshot_soal'   => [
+                    'jenis'      => 'checklist',
+                    'pertanyaan' => $soal->pertanyaan,
+                    'gambar'     => $soal->gambar ?? null,
+                    'items'      => is_array($rawItems) ? array_values($rawItems) : [],
                 ],
             ]);
         }

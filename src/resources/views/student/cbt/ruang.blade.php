@@ -150,7 +150,8 @@
         }
 
         $jawabanDipilih = $jwb->jawaban_dipilih;
-        if ($jenisSoal === 'pg_kompleks' || $jenisSoal === 'benar_salah') {
+        // ✅ CHECKLIST: sertakan 'checklist' agar jawaban_dipilih otomatis jadi array []
+        if ($jenisSoal === 'pg_kompleks' || $jenisSoal === 'benar_salah' || $jenisSoal === 'checklist') {
             if (is_string($jawabanDipilih) && str_starts_with($jawabanDipilih, '[')) {
                 $jawabanDipilih = json_decode($jawabanDipilih, true) ?? [];
             } elseif (!is_array($jawabanDipilih)) {
@@ -211,6 +212,8 @@
             'skala'           => $skalaAngket,
             'label_skala'     => $labelSkala,
             'sifat'           => $sifatAngket,
+            // ✅ CHECKLIST
+            'checklist_items' => is_array($snapshot['items'] ?? null) ? $snapshot['items'] : [],
             'jawaban_dipilih' => $jawabanDipilih,
             'jawaban_teks'    => $jwb->jawaban_teks ?? '',
             'ragu_ragu'       => (bool) $jwb->ragu_ragu,
@@ -416,6 +419,25 @@
                         </div>
                     </template>
 
+                    {{-- 6. CHECKLIST (TANPA SKOR, REKAP & GRAFIK) --}}
+                    <template x-if="soalAktif && soalAktif.jenis === 'checklist'">
+                        <div class="space-y-3">
+                            <template x-for="(chkItem, cIdx) in (soalAktif.checklist_items || [])" :key="chkItem.kode || cIdx">
+                                <button type="button"
+                                        @click="toggleChecklist(chkItem.kode || ('item_' + (cIdx + 1)))"
+                                        class="w-full text-left flex items-center gap-3.5 rounded-xl border-2 p-4 transition"
+                                        :class="Array.isArray(soalAktif.jawaban_dipilih) && soalAktif.jawaban_dipilih.includes(chkItem.kode || ('item_' + (cIdx + 1))) ? 'border-[#0d4a36] bg-[#e8f4df]' : 'border-[#e1e9da] bg-white hover:bg-[#f8faf5]'">
+                                    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 text-xs font-extrabold"
+                                          :class="Array.isArray(soalAktif.jawaban_dipilih) && soalAktif.jawaban_dipilih.includes(chkItem.kode || ('item_' + (cIdx + 1))) ? 'bg-[#0d4a36] border-[#0d4a36] text-[#e9d28b]' : 'border-[#9fb09c] bg-white text-transparent'">
+                                        ✓
+                                    </span>
+                                    <span class="text-sm sm:text-base font-medium text-[#193128]" x-text="chkItem.label"></span>
+                                </button>
+                            </template>
+                        </div>
+                    </template>
+
+
                 </div>
             </div>
 
@@ -499,7 +521,8 @@ function cbtApp() {
         isDijawab(item) {
             if (!item) return false;
             if (item.jenis === 'uraian') return typeof item.jawaban_teks === 'string' && item.jawaban_teks.trim() !== '';
-            if (item.jenis === 'pg_kompleks' || item.jenis === 'benar_salah') {
+            // ✅ CHECKLIST: dianggap terjawab bila ada item tercentang
+            if (item.jenis === 'pg_kompleks' || item.jenis === 'benar_salah' || item.jenis === 'checklist') {
                 return Array.isArray(item.jawaban_dipilih) && item.jawaban_dipilih.length > 0;
             }
             return item.jawaban_dipilih !== null && item.jawaban_dipilih !== '';
@@ -621,6 +644,24 @@ function cbtApp() {
             if (!this.soalAktif) return;
             this.soalAktif.jawaban_dipilih = val;
             await this.simpan({ jawaban_id: this.soalAktif.jawaban_id, jawaban_dipilih: String(val) });
+        },
+
+        // ✅ CHECKLIST
+        async toggleChecklist(kode) {
+            if (!this.soalAktif) return;
+            if (!Array.isArray(this.soalAktif.jawaban_dipilih)) {
+                this.soalAktif.jawaban_dipilih = [];
+            }
+            const idx = this.soalAktif.jawaban_dipilih.indexOf(kode);
+            if (idx > -1) {
+                this.soalAktif.jawaban_dipilih.splice(idx, 1);
+            } else {
+                this.soalAktif.jawaban_dipilih.push(kode);
+            }
+            await this.simpan({
+                jawaban_id: this.soalAktif.jawaban_id,
+                jawaban_dipilih: JSON.stringify(this.soalAktif.jawaban_dipilih)
+            });
         },
 
         onUraianInput(item) {

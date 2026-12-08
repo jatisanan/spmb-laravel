@@ -185,16 +185,44 @@
                                     <div class="flex flex-wrap gap-2 py-1">
                                         @forelse ($p->ujianSesis as $sesi)
                                             @php
+                                                $isChecklistSesi = ($sesi->paket?->kategori_ujian ?? '') === 'checklist'
+                                                    || $sesi->jawabans->contains(fn ($j) => (($j->snapshot_soal['jenis'] ?? '') === 'checklist'));
+
+                                                $jumlahDipilihChecklist = 0;
+                                                if ($isChecklistSesi) {
+                                                    foreach ($sesi->jawabans as $jChk) {
+                                                        if ((($jChk->snapshot_soal['jenis'] ?? '') === 'checklist')) {
+                                                            $rawC = $jChk->jawaban_dipilih;
+                                                            $arrC = is_array($rawC)
+                                                                ? $rawC
+                                                                : ((is_string($rawC) && str_starts_with(trim($rawC), '['))
+                                                                    ? (json_decode($rawC, true) ?? [])
+                                                                    : array_filter(array_map('trim', explode(',', (string) $rawC))));
+                                                            $jumlahDipilihChecklist += count($arrC);
+                                                        }
+                                                    }
+                                                }
+
                                                 $skorTampil = fmod((float)$sesi->skor_akhir, 1) == 0 ? (int)$sesi->skor_akhir : number_format((float)$sesi->skor_akhir, 2);
                                             @endphp
                                             <div class="flex items-center gap-2 rounded-lg border border-[#e1e9da] bg-[#fafcf8] px-2.5 py-1.5 text-xs">
                                                 <span class="font-bold text-[#0d4a36] truncate max-w-[150px]" title="{{ $sesi->paket?->judul ?? 'Paket' }}">
                                                     {{ $sesi->paket?->judul ?? 'Paket' }}
                                                 </span>
-                                                @if ($sesi->status === 'selesai')
-                                                    <span class="rounded bg-[#0d4a36] px-1.5 text-[10px] font-bold text-[#e9d28b]">{{ $skorTampil }}</span>
+                                                @if ($isChecklistSesi)
+                                                    @if ($sesi->status === 'selesai')
+                                                        <span class="rounded bg-teal-100 px-1.5 py-0.5 text-[10px] font-bold text-teal-800">
+                                                            Checklist ({{ $jumlahDipilihChecklist }} dipilih)
+                                                        </span>
+                                                    @else
+                                                        <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">Mengerjakan</span>
+                                                    @endif
                                                 @else
-                                                    <span class="rounded bg-amber-100 px-1.5 text-[10px] font-bold text-amber-800">Mengerjakan</span>
+                                                    @if ($sesi->status === 'selesai')
+                                                        <span class="rounded bg-[#0d4a36] px-1.5 text-[10px] font-bold text-[#e9d28b]">{{ $skorTampil }}</span>
+                                                    @else
+                                                        <span class="rounded bg-amber-100 px-1.5 text-[10px] font-bold text-amber-800">Mengerjakan</span>
+                                                    @endif
                                                 @endif
                                             </div>
                                         @empty

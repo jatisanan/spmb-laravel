@@ -193,6 +193,7 @@
                                 <option value="benar_salah">Benar / Salah</option>
                                 <option value="angket">Angket / Kuesioner</option>
                                 <option value="uraian">Soal Uraian</option>
+                                <option value="checklist">Checklist</option>
                             </select>
                         <p class="text-[11px] text-[#617064] mt-1">Menentukan jenis butir soal yang akan diisi dalam paket ini.</p>
                     </div>
@@ -256,6 +257,7 @@
                                 <option value="benar_salah">Benar / Salah</option>
                                 <option value="angket">Angket / Kuesioner</option>
                                 <option value="uraian">Soal Uraian</option>
+                                <option value="checklist">Checklist</option>
                             </select>
                         <p class="text-[11px] text-[#617064] mt-1">Mengubah jenis butir soal yang berlaku pada paket ini.</p>
                     </div>

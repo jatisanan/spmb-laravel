@@ -131,13 +131,18 @@
         </div>
     @else
         {{-- TAB NAVIGASI PAKET --}}
-        <div class="flex overflow-x-auto gap-1 border-b border-[#e1e9da] pb-px">
+        <div class="flex overflow-x-auto gap-1.5 border-b border-[#d6e0cc] pb-px">
             @foreach ($pendaftaran->ujianSesis as $sesi)
-                <button @click="tabAktif = {{ $sesi->id }}"
-                        :class="tabAktif === {{ $sesi->id }} ? 'bg-white border-[#0d4a36] text-[#0d4a36] border-t-2 border-x font-bold shadow-sm' : 'bg-[#f4f8ee] text-[#617064] border-transparent hover:bg-[#edf1ec]'"
+                <button type="button"
+                        @click="tabAktif = {{ $sesi->id }}"
+                        :class="tabAktif === {{ $sesi->id }}
+                            ? 'bg-white border-[#0d4a36] text-[#0d4a36] border-t-2 border-x font-bold shadow-sm'
+                            : 'bg-[#e9f0e2] text-[#244535] border border-[#cdd9c3] font-semibold hover:bg-[#dfe9d4]'"
                         class="whitespace-nowrap rounded-t-xl px-4 py-3 text-xs transition flex items-center gap-2 border-b-0">
                     {{ $sesi->paket?->judul ?? 'Paket Soal' }}
-                    @if ($sesi->status === 'selesai')
+
+                    {{-- Sembunyikan skor jika paketnya adalah checklist --}}
+                    @if ($sesi->status === 'selesai' && $sesi->paket?->kategori_ujian !== 'checklist')
                         <span class="rounded-full bg-[#0d4a36] px-2 py-0.5 text-[10px] text-[#e9d28b]">{{ $sesi->skor_akhir }}</span>
                     @endif
                 </button>
@@ -177,8 +182,16 @@
 
                         <div class="lg:col-span-6 grid grid-cols-4 gap-2.5 text-center">
                             <div class="rounded-xl bg-[#0d4a36] p-3 text-white">
-                                <p class="text-[10px] font-bold uppercase tracking-wider text-[#e9d28b]">Skor Akhir</p>
-                                <p class="display-font text-2xl font-bold mt-0.5">{{ $sesi->status === 'selesai' ? $skorTampil : '—' }}</p>
+                                <p class="text-[10px] font-bold uppercase tracking-wider text-[#e9d28b]">
+                                    {{ $paket?->kategori_ujian === 'checklist' ? 'Skor' : 'Skor Akhir' }}
+                                </p>
+                                <p class="display-font text-2xl font-bold mt-0.5">
+                                    @if ($paket?->kategori_ujian === 'checklist')
+                                        —
+                                    @else
+                                        {{ $sesi->status === 'selesai' ? $skorTampil : '—' }}
+                                    @endif
+                                </p>
                             </div>
                             <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
                                 <p class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Benar</p>
@@ -403,7 +416,82 @@
                                 <p class="text-sm text-[#193128] whitespace-pre-line leading-relaxed">{{ $pertanyaanText }}</p>
                             </div>
 
-                        {{-- 5. PILIHAN GANDA STANDAR --}}
+                        {{-- 5. SOAL CHECKLIST (HASIL JAWABAN SANTRI, TANPA SKOR) --}}
+                        @elseif ($jenis === 'checklist')
+                            @php
+                                $rawDip = $jwb->jawaban_dipilih;
+                                $dipChecklist = is_array($rawDip)
+                                    ? $rawDip
+                                    : ((is_string($rawDip) && str_starts_with(trim($rawDip), '['))
+                                        ? (json_decode($rawDip, true) ?? [])
+                                        : array_filter(array_map('trim', explode(',', (string) $rawDip))));
+                                $dipSet = collect($dipChecklist)->map(fn ($v) => (string) $v)->flip();
+
+                                $itemsChk = is_array($snap['items'] ?? null) ? $snap['items'] : [];
+                                $daftarChecklist = [];
+                                $labelTerpilih = [];
+
+                                foreach ($itemsChk as $cIdx => $it) {
+                                    $kodeItem = is_array($it) ? (string) ($it['kode'] ?? ('item_' . ($cIdx + 1))) : ('item_' . ($cIdx + 1));
+                                    $labelItem = is_array($it) ? (string) ($it['label'] ?? $kodeItem) : (string) $it;
+                                    $isCentang = $dipSet->has($kodeItem);
+
+                                    $daftarChecklist[] = [
+                                        'no'        => $cIdx + 1,
+                                        'kode'      => $kodeItem,
+                                        'label'     => $labelItem,
+                                        'centang'   => $isCentang,
+                                    ];
+
+                                    if ($isCentang) {
+                                        $labelTerpilih[] = $labelItem;
+                                    }
+                                }
+                            @endphp
+                            <div class="rounded-2xl border border-teal-200 bg-white p-5 shadow-sm space-y-4">
+                                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#edf0e9]">
+                                    <div class="flex items-center gap-2">
+                                        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0d4a36] text-xs font-bold text-white">
+                                            {{ $jwb->nomor_urut }}
+                                        </span>
+                                        <span class="rounded-full bg-teal-100 px-2.5 py-0.5 text-[11px] font-bold text-teal-800">
+                                            Checklist • {{ count($labelTerpilih) }}/{{ count($daftarChecklist) }} Dipilih
+                                        </span>
+                                    </div>
+                                    <div class="text-xs text-[#617064]">
+                                        Status: <strong class="text-[#0d4a36]">{{ count($labelTerpilih) > 0 ? 'Sudah Diisi' : 'Belum Dicentang' }}</strong>
+                                    </div>
+                                </div>
+
+                                <p class="text-sm text-[#193128] whitespace-pre-line leading-relaxed">{{ $pertanyaanText }}</p>
+
+                                <div class="space-y-2">
+                                    @foreach ($daftarChecklist as $itemChk)
+                                        <div class="flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-xs {{ $itemChk['centang'] ? 'border-emerald-400 bg-emerald-50/80 text-emerald-950 font-semibold' : 'border-[#e6ede0] bg-[#fafcf8] text-[#617064]' }}">
+                                            <div class="flex items-center gap-2.5 min-w-0">
+                                                <span class="flex h-5 w-5 shrink-0 items-center justify-center rounded border text-[11px] font-extrabold {{ $itemChk['centang'] ? 'border-[#0d4a36] bg-[#0d4a36] text-[#e9d28b]' : 'border-[#b9c6b2] bg-white text-transparent' }}">
+                                                    ✓
+                                                </span>
+                                                <span class="break-words">{{ $itemChk['no'] }}. {{ $itemChk['label'] }}</span>
+                                            </div>
+                                            <span class="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold {{ $itemChk['centang'] ? 'bg-emerald-700 text-white' : 'bg-gray-100 text-gray-500' }}">
+                                                {{ $itemChk['centang'] ? 'Dipilih' : 'Tidak Dipilih' }}
+                                            </span>
+                                        </div>
+                                    @endforeach
+                                </div>
+
+                                <div class="rounded-xl border border-[#dce6d3] bg-[#f8faf5] p-3 text-xs">
+                                    <span class="font-bold text-[#244535]">Ringkasan Jawaban Santri:</span>
+                                    @if (count($labelTerpilih) > 0)
+                                        <span class="text-[#193128]">{{ implode('; ', $labelTerpilih) }}</span>
+                                    @else
+                                        <span class="italic text-[#617064]">Tidak ada item yang dicentang.</span>
+                                    @endif
+                                </div>
+                            </div>
+                            
+                        {{-- 6. PILIHAN GANDA STANDAR --}}
                         @else
                             @php
                                 $kunci = $soal?->kunci_jawaban ?? ($snap['kunci_jawaban'] ?? '-');

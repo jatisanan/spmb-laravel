@@ -147,6 +147,11 @@ Route::middleware(['auth', 'admin'])
         Route::delete('/cbt/soal/angket/{soal}', [\App\Http\Controllers\Admin\Cbt\SoalAngketController::class, 'destroy'])->name('cbt.soal.angket.destroy');
         Route::post('/cbt/paket/{paket}/angket/skala-global', [\App\Http\Controllers\Admin\Cbt\SoalAngketController::class, 'updateSkalaGlobal'])->name('cbt.soal.angket.skala-global');
 
+        // ---------- Manajemen Soal (Checklist) ----------
+        Route::post('/cbt/paket/{paket}/soal/checklist', [\App\Http\Controllers\Admin\Cbt\SoalChecklistController::class, 'store'])->name('cbt.soal.checklist.store');
+        Route::patch('/cbt/soal/checklist/{soal}', [\App\Http\Controllers\Admin\Cbt\SoalChecklistController::class, 'update'])->name('cbt.soal.checklist.update');
+        Route::delete('/cbt/soal/checklist/{soal}', [\App\Http\Controllers\Admin\Cbt\SoalChecklistController::class, 'destroy'])->name('cbt.soal.checklist.destroy');
+
         // ---------- Live Monitor Ujian CBT (Menggunakan MonitorUjianController) ----------
         Route::get('/cbt/monitor', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'index'])->name('cbt.monitor');
         Route::get('/cbt/monitor/list-data', [\App\Http\Controllers\Admin\MonitorUjianController::class, 'listData'])->name('cbt.monitor.list-data');
@@ -198,5 +203,5 @@ Route::middleware(['auth', 'admin'])
             Route::post('/ujian-eksternal/selesai', [\App\Http\Controllers\Student\DashboardController::class, 'selesaiUjianEksternal'])
                 ->name('ujian-eksternal.selesai');
         });
-            
+
 require __DIR__.'/auth.php';
