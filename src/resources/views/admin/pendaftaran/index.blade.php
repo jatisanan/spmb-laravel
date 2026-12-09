@@ -318,20 +318,23 @@
                                 <div class="flex items-center justify-end gap-1.5">
                                     <a href="{{ route('admin.pendaftaran.show', $p) }}" class="inline-flex items-center gap-1 rounded-lg bg-[#0d4a36] border-2 border-[#0d4a36] px-3 py-1.5 text-xs font-bold text-white shadow-md hover:bg-[#176346]">Detail</a>
 
-                                    {{-- ⬇️ TOMBOL DOWNLOAD KARTU UJIAN ⬇️ --}}
-                                    @if ($p->status_ujian !== 'Belum Dijadwalkan')
-                                        <a href="{{ route('admin.pendaftaran.download-kartu', $p) }}"
-                                        target="_blank"
-                                        title="Download Kartu Ujian"
-                                        class="inline-flex items-center justify-center rounded-lg border border-[#9dc4e8] bg-[#eef6ff] p-1.5 text-[#1e4d7b] hover:bg-[#dbe9f7]">
-                                            <i data-lucide="download" class="h-3.5 w-3.5"></i>
-                                        </a>
-                                    @endif
-                                    {{-- ⬆️ SELESAI TOMBOL DOWNLOAD ⬆️ --}}
+                                    {{-- ⬇️ SLOT DOWNLOAD — diisi/dikosongkan oleh JS ⬇️ --}}
+                                    <span data-cell="download-kartu" class="contents">
+                                        @if (in_array($p->status_ujian, ['Terjadwal', 'Ujian Dibuka', 'Sudah Ujian'], true))
+                                            <a href="{{ route('admin.pendaftaran.download-kartu', $p) }}"
+                                            target="_blank"
+                                            title="Download Kartu Ujian"
+                                            class="inline-flex items-center justify-center rounded-lg border border-[#9dc4e8] bg-[#eef6ff] p-1.5 text-[#1e4d7b] hover:bg-[#dbe9f7]">
+                                                <i data-lucide="download" class="h-3.5 w-3.5"></i>
+                                            </a>
+                                        @endif
+                                    </span>
+                                    {{-- ⬆️ SELESAI SLOT DOWNLOAD ⬆️ --}}
 
-                                    {{-- Edit (Hanya satu, tidak dobel) --}}
+                                    {{-- Edit --}}
                                     <a href="{{ route('admin.pendaftaran.edit', $p) }}" class="inline-flex items-center justify-center rounded-lg border border-[#d6dccf] p-1.5 text-[#0d4a36] hover:bg-[#f4f8ee]"><i data-lucide="pencil" class="h-3.5 w-3.5"></i></a>
 
+                                    {{-- Hapus (Super Admin) --}}
                                     @if (auth()->user()->isSuperAdmin())
                                         <button type="button" class="btn-delete inline-flex items-center justify-center rounded-lg border border-[#f2c1ae] bg-[#fff0ea] p-1.5 text-[#963d21] hover:bg-[#ffe0d1]" data-id="{{ $p->id }}" data-nomor="{{ $p->nomor_pendaftaran }}" data-nama="{{ $p->nama_lengkap }}"><i data-lucide="trash-2" class="h-3.5 w-3.5"></i></button>
                                     @endif
@@ -714,6 +717,28 @@
         // Render Daftar Ulang
         let daftarColor = data.status_daftar_ulang === 'Sudah Daftar Ulang' ? 'bg-[#e8f4df] border-[#b9dca8] text-[#175b31]' : (data.status_daftar_ulang === 'Belum Daftar Ulang' ? 'bg-[#fff0ea] border-[#f2c1ae] text-[#963d21]' : null);
         renderCell('daftar-ulang', data.status_daftar_ulang, 'modal-daftar-ulang', data.bisa_daftar_ulang !== '1', daftarColor, 'user-check');
+
+        // ⬇️ RENDER TOMBOL DOWNLOAD KARTU UJIAN ⬇️
+        const downloadSlot = row.querySelector('[data-cell="download-kartu"]');
+        if (downloadSlot) {
+            const statusUjian = data.status_ujian || '';
+            const bolehDownload = ['Terjadwal', 'Ujian Dibuka', 'Sudah Ujian'].includes(statusUjian);
+
+            if (bolehDownload) {
+                // URL download: ganti :id dengan id pendaftaran
+                const downloadUrl = '{{ route("admin.pendaftaran.download-kartu", ":id") }}'.replace(':id', id);
+                downloadSlot.innerHTML = `
+                    <a href="${downloadUrl}"
+                    target="_blank"
+                    title="Download Kartu Ujian"
+                    class="inline-flex items-center justify-center rounded-lg border border-[#9dc4e8] bg-[#eef6ff] p-1.5 text-[#1e4d7b] hover:bg-[#dbe9f7]">
+                        <i data-lucide="download" class="h-3.5 w-3.5"></i>
+                    </a>`;
+            } else {
+                downloadSlot.innerHTML = ''; // sembunyikan
+            }
+        }
+        // ⬆️ SELESAI RENDER TOMBOL DOWNLOAD ⬆️
 
         if (window.lucide) lucide.createIcons();
     }
