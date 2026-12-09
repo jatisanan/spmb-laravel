@@ -5,6 +5,17 @@
 @section('page-subtitle', 'Kelola paket soal ujian seleksi berdasarkan jenjang pendidikan')
 
 @section('content')
+@php
+    $kategoriLabels = [
+        'pilihan_ganda' => 'Pilihan Ganda',
+        'pg_kompleks'   => 'PG Kompleks',
+        'benar_salah'   => 'Benar / Salah',
+        'angket'        => 'Angket / Kuesioner',
+        'uraian'        => 'Soal Uraian',
+        'checklist'     => 'Checklist',
+    ];
+@endphp
+
 <div x-data="{
     modalTambah: false,
     modalEdit: false,
@@ -14,7 +25,6 @@
     editJudul: '',
     editDeskripsi: '',
     editDurasi: 60,
-    editKategori: 'pilihan_ganda',
     editAcakSoal: true,
     editAcakOpsi: false,
     bukaTambah(jenjangId, jenjangNama) {
@@ -27,7 +37,6 @@
         this.editJudul = paket.judul;
         this.editDeskripsi = paket.deskripsi || '';
         this.editDurasi = paket.durasi_menit;
-        this.editKategori = paket.kategori_ujian ? paket.kategori_ujian : 'pilihan_ganda';
         this.editAcakSoal = !!paket.acak_soal;
         this.editAcakOpsi = !!paket.acak_opsi;
         this.modalEdit = true;
@@ -74,36 +83,52 @@
                         <table class="admin-table">
                             <thead>
                                 <tr>
-                                    <th>Nama Paket Ujian</th>
-                                    <th>Jumlah Soal</th>
-                                    <th>Durasi</th>
-                                    <th>Pengaturan Acak</th>
-                                    <th>Status</th>
-                                    <th class="text-right">Aksi</th>
+                                    <th class="!text-left" style="text-align: center;">Nama Paket Ujian</th>
+                                    <th class="!text-left" style="text-align: center;">Info Paket</th>
+                                    <th class="!text-left" style="text-align: center;">Pengaturan Acak</th>
+                                    <th class="!text-center" style="text-align: center;">Status</th>
+                                    <th class="!text-center" style="text-align: center;">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @foreach ($jenjang->ujianPakets as $paket)
-                                    <tr>
-                                        <td>
-                                            <p class="font-bold text-[#0d4a36]">{{ $paket->judul }}</p>
+                                    @php
+                                        $tipeLabel = $kategoriLabels[$paket->kategori_ujian] ?? ucwords(str_replace('_', ' ', $paket->kategori_ujian ?? 'Pilihan Ganda'));
+                                    @endphp
+                                    <tr class="align-middle">
+                                        <td class="max-w-md">
+                                            <p class="font-bold text-[#0d4a36] leading-snug">{{ $paket->judul }}</p>
                                             @if ($paket->deskripsi)
                                                 <p class="text-xs text-[#617064] mt-0.5 line-clamp-1">{{ $paket->deskripsi }}</p>
                                             @endif
                                         </td>
                                         <td>
-                                            <span class="inline-flex items-center gap-1.5 rounded-lg bg-[#f6f8f3] border border-[#dce6d3] px-2.5 py-1 text-xs font-bold text-[#0d4a36]">
-                                                <i data-lucide="list-checks" class="h-3.5 w-3.5 text-[#5d9f3f]"></i>
-                                                {{ $paket->soals_count }} Soal
-                                            </span>
+                                            <div class="inline-grid grid-cols-[minmax(126px,auto)_74px_56px] gap-1.5 items-center">
+                                                {{-- Card 1: Tipe Soal --}}
+                                                <div class="inline-flex items-center gap-1.5 rounded-md border border-[#cde0c2] bg-[#eef5ea] px-2 py-1 text-[11px] font-bold text-[#175b31] whitespace-nowrap" title="Tipe Soal">
+                                                    <i data-lucide="tag" class="h-3 w-3 shrink-0 text-[#4e7a43]"></i>
+                                                    <span>{{ $tipeLabel }}</span>
+                                                </div>
+
+                                                {{-- Card 2: Jumlah Soal --}}
+                                                <div class="inline-flex items-center justify-center gap-1 rounded-md border border-[#dce6d3] bg-[#f6f8f3] px-2 py-1 text-[11px] font-bold text-[#0d4a36] whitespace-nowrap" title="Jumlah Soal">
+                                                    <i data-lucide="list-checks" class="h-3 w-3 shrink-0 text-[#5d9f3f]"></i>
+                                                    <span>{{ $paket->soals_count }} Soal</span>
+                                                </div>
+
+                                                {{-- Card 3: Durasi --}}
+                                                <div class="inline-flex items-center justify-center gap-1 rounded-md border border-[#dce6d3] bg-[#f6f8f3] px-2 py-1 text-[11px] font-bold text-[#0d4a36] whitespace-nowrap" title="Durasi Pengerjaan">
+                                                    <i data-lucide="clock" class="h-3 w-3 shrink-0 text-[#617064]"></i>
+                                                    <span>{{ $paket->durasi_menit }}m</span>
+                                                </div>
+                                            </div>
                                         </td>
-                                        <td class="font-semibold">{{ $paket->durasi_menit }} Menit</td>
                                         <td>
-                                            <div class="flex flex-wrap gap-1">
-                                                <span class="rounded px-2 py-0.5 text-[11px] font-semibold {{ $paket->acak_soal ? 'bg-[#e8f4df] text-[#175b31]' : 'bg-gray-100 text-gray-500' }}">
+                                            <div class="flex flex-col gap-1 w-fit">
+                                                <span class="rounded px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap {{ $paket->acak_soal ? 'bg-[#e8f4df] text-[#175b31]' : 'bg-gray-100 text-gray-500' }}">
                                                     {{ $paket->acak_soal ? 'Acak Soal' : 'Soal Urut' }}
                                                 </span>
-                                                <span class="rounded px-2 py-0.5 text-[11px] font-semibold {{ $paket->acak_opsi ? 'bg-[#e8f4df] text-[#175b31]' : 'bg-gray-100 text-gray-500' }}">
+                                                <span class="rounded px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap {{ $paket->acak_opsi ? 'bg-[#e8f4df] text-[#175b31]' : 'bg-gray-100 text-gray-500' }}">
                                                     {{ $paket->acak_opsi ? 'Acak Opsi' : 'Opsi Urut' }}
                                                 </span>
                                             </div>
@@ -112,35 +137,36 @@
                                             <form method="POST" action="{{ route('admin.cbt.paket.toggle', $paket) }}">
                                                 @csrf
                                                 @method('PATCH')
-                                                <button type="submit" class="status-chip {{ $paket->aktif ? 'status-success' : 'status-neutral' }}" title="Klik untuk ubah status">
+                                                <button type="submit" class="status-chip whitespace-nowrap {{ $paket->aktif ? 'status-success' : 'status-neutral' }}" title="Klik untuk ubah status">
                                                     {{ $paket->aktif ? 'Aktif' : 'Nonaktif' }}
                                                 </button>
                                             </form>
                                         </td>
                                         <td>
-                                            <div class="flex items-center justify-end gap-1.5">
+                                            <div class="flex items-center justify-center gap-1.5 shrink-0">
                                                 {{-- Tombol Preview (Pratinjau Tampilan Ujian Siswa) --}}
                                                 <a href="{{ route('admin.cbt.paket.preview', $paket) }}"
                                                    target="_blank"
-                                                   class="inline-flex items-center gap-1 rounded-lg border border-[#d6dccf] bg-white px-2.5 py-1.5 text-xs font-bold text-[#0d4a36] hover:bg-[#f4f8ee]"
+                                                   class="inline-flex items-center gap-1 rounded-lg border border-[#d6dccf] bg-white px-2.5 py-1.5 text-xs font-bold text-[#0d4a36] hover:bg-[#f4f8ee] whitespace-nowrap shrink-0"
                                                    title="Pratinjau Tampilan Ujian Siswa">
-                                                    <i data-lucide="eye" class="h-3.5 w-3.5"></i>
-                                                    Preview
+                                                    <i data-lucide="eye" class="h-3.5 w-3.5 shrink-0"></i>
+                                                    <span>Preview</span>
                                                 </a>
 
                                                 <a href="{{ route('admin.cbt.soal.index', $paket) }}"
-                                                   class="inline-flex items-center gap-1.5 rounded-lg bg-[#5d9f3f] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#4c8632]">
-                                                    <i data-lucide="file-edit" class="h-3.5 w-3.5"></i>
-                                                    Kelola Soal
+                                                   class="inline-flex items-center gap-1.5 rounded-lg bg-[#5d9f3f] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#4c8632] whitespace-nowrap shrink-0">
+                                                    <i data-lucide="file-edit" class="h-3.5 w-3.5 shrink-0"></i>
+                                                    <span>Kelola Soal</span>
                                                 </a>
                                                 <button type="button"
                                                         @click='bukaEdit(@json($paket), "{{ route('admin.cbt.paket.update', $paket) }}")'
-                                                        class="rounded-lg border border-[#d6dccf] p-1.5 text-[#365143] hover:bg-[#f4f8ee]"
+                                                        class="rounded-lg border border-[#d6dccf] p-1.5 text-[#365143] hover:bg-[#f4f8ee] shrink-0"
                                                         title="Edit Pengaturan Paket">
                                                     <i data-lucide="settings" class="h-4 w-4"></i>
                                                 </button>
                                                 @if (auth()->user()->role === 'super_admin')
                                                     <form method="POST" action="{{ route('admin.cbt.paket.destroy', $paket) }}"
+                                                          class="shrink-0"
                                                           onsubmit="return confirm('Hapus paket {{ $paket->judul }} beserta seluruh soal di dalamnya?')">
                                                         @csrf
                                                         @method('DELETE')
@@ -161,7 +187,6 @@
         @endforeach
     </div>
 
-    {{-- MODAL TAMBAH PAKET (Teleport ke body agar full screen menutupi sidebar) --}}
     {{-- MODAL TAMBAH PAKET --}}
     <template x-teleport="body">
         <div x-show="modalTambah" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-[1px] p-4">
@@ -186,15 +211,15 @@
                     {{-- PILIHAN TIPE SOAL / KATEGORI UJIAN --}}
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-[#315440] mb-1">Tipe / Kategori Soal Paket *</label>
-                            <select name="kategori_ujian" required class="field-control text-sm">
-                                <option value="" disabled selected>-- Pilih Tipe Soal --</option>
-                                <option value="pilihan_ganda">Pilihan Ganda Standar</option>
-                                <option value="pg_kompleks">Pilihan Ganda Kompleks</option>
-                                <option value="benar_salah">Benar / Salah</option>
-                                <option value="angket">Angket / Kuesioner</option>
-                                <option value="uraian">Soal Uraian</option>
-                                <option value="checklist">Checklist</option>
-                            </select>
+                        <select name="kategori_ujian" required class="field-control text-sm">
+                            <option value="" disabled selected>-- Pilih Tipe Soal --</option>
+                            <option value="pilihan_ganda">Pilihan Ganda Standar</option>
+                            <option value="pg_kompleks">Pilihan Ganda Kompleks</option>
+                            <option value="benar_salah">Benar / Salah</option>
+                            <option value="angket">Angket / Kuesioner</option>
+                            <option value="uraian">Soal Uraian</option>
+                            <option value="checklist">Checklist</option>
+                        </select>
                         <p class="text-[11px] text-[#617064] mt-1">Menentukan jenis butir soal yang akan diisi dalam paket ini.</p>
                     </div>
 
@@ -228,7 +253,6 @@
         </div>
     </template>
 
-    {{-- MODAL EDIT PAKET (Teleport ke body agar full screen menutupi sidebar) --}}
     {{-- MODAL EDIT PAKET --}}
     <template x-teleport="body">
         <div x-show="modalEdit" x-cloak class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-[1px] p-4">
@@ -245,21 +269,6 @@
                     <div>
                         <label class="block text-xs font-bold uppercase tracking-wider text-[#315440] mb-1">Judul Paket Soal *</label>
                         <input type="text" name="judul" x-model="editJudul" required class="field-control text-sm">
-                    </div>
-
-                    {{-- PILIHAN TIPE SOAL / KATEGORI UJIAN DI MODAL EDIT --}}
-                    <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-[#315440] mb-1">Tipe / Kategori Soal Paket *</label>
-                            <select name="kategori_ujian" x-model="editKategori" required class="field-control text-sm">
-                                <option value="" disabled>-- Pilih Tipe Soal --</option>
-                                <option value="pilihan_ganda">Pilihan Ganda Standar</option>
-                                <option value="pg_kompleks">Pilihan Ganda Kompleks</option>
-                                <option value="benar_salah">Benar / Salah</option>
-                                <option value="angket">Angket / Kuesioner</option>
-                                <option value="uraian">Soal Uraian</option>
-                                <option value="checklist">Checklist</option>
-                            </select>
-                        <p class="text-[11px] text-[#617064] mt-1">Mengubah jenis butir soal yang berlaku pada paket ini.</p>
                     </div>
 
                     <div>
