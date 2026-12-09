@@ -90,6 +90,26 @@ class DashboardController extends Controller
     }
 
     /**
+     * Return HTML partial card ujian (untuk auto-refresh via AJAX).
+     */
+    public function cardUjian()
+    {
+        $pendaftaran = auth()->user()->pendaftaran()
+            ->with(['ujianSesis', 'gelombang', 'jenjang'])
+            ->first();
+
+        if (! $pendaftaran) {
+            return response('', 204);
+        }
+
+        if (! in_array($pendaftaran->status_ujian, ['Terjadwal', 'Ujian Dibuka', 'Sudah Ujian'], true)) {
+            return response('', 204);
+        }
+
+        return view('student.partials.card-ujian-section', compact('pendaftaran'));
+    }
+
+    /**
      * Konfirmasi selesai mengerjakan ujian link eksternal oleh siswa.
      */
     public function selesaiUjianEksternal(): RedirectResponse

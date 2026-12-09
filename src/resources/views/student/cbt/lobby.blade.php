@@ -38,6 +38,27 @@
                 </div>
             @endif
 
+            {{-- ✨ WARNING MULTI-SESI (BARU) --}}
+            @php
+                $jumlahSedangUjian = collect($daftarTahap)->where('status', 'sedang_ujian')->count();
+            @endphp
+
+            @if ($jumlahSedangUjian > 1)
+                <div class="rounded-xl bg-amber-50 border-2 border-amber-400 px-4 py-3 text-sm text-amber-900">
+                    <div class="flex items-start gap-2">
+                        <i data-lucide="alert-triangle" class="h-5 w-5 shrink-0 mt-0.5 text-amber-600"></i>
+                        <div>
+                            <p class="font-bold">Perhatian: Ada {{ $jumlahSedangUjian }} Tahap Sedang Berjalan</p>
+                            <p class="mt-1 text-xs leading-5">
+                                Anda memiliki lebih dari satu tahap ujian yang statusnya sedang dikerjakan.
+                                Selesaikan satu per satu secara berurutan. Jika salah satu terasa macet,
+                                hubungi panitia agar sesi tersebut bisa direset.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             <div class="grid gap-3 sm:grid-cols-2">
                 <div class="rounded-xl bg-[#f8faf5] border border-[#e1e9da] p-3.5">
                     <p class="text-[10px] font-bold uppercase tracking-wider text-[#617064]">Nama Peserta</p>
@@ -70,7 +91,7 @@
                 <h3 class="text-xs font-bold uppercase tracking-wider text-[#0d4a36]">Daftar Paket Ujian Tahapan Anda:</h3>
 
                 <div class="space-y-3">
-                    @foreach ($daftarTahap as $item)
+                    @forelse ($daftarTahap as $item)
                         @php
                             $tahapKe = $item['tahap_ke'];
                             $paket = $item['paket'];
@@ -92,7 +113,7 @@
 
                             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                 <div>
-                                    <div class="flex items-center gap-2">
+                                    <div class="flex items-center gap-2 flex-wrap">
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider
                                             @if($status === 'selesai') bg-green-100 text-green-800
                                             @elseif($status === 'sedang_ujian') bg-amber-100 text-amber-800
@@ -139,7 +160,19 @@
                                 </div>
                             </div>
                         </div>
-                    @endforeach
+                    @empty
+                        {{-- ✨ EMPTY STATE (BARU) --}}
+                        <div class="rounded-xl border-2 border-dashed border-[#d6dccf] bg-[#f8faf5] p-8 text-center">
+                            <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#fff2ca] mb-3">
+                                <i data-lucide="layers" class="h-7 w-7 text-[#805500]"></i>
+                            </div>
+                            <p class="display-font text-base font-bold text-[#0d4a36]">Belum Ada Paket Ujian</p>
+                            <p class="mt-1 text-sm text-[#617064] max-w-sm mx-auto">
+                                Panitia belum menetapkan paket ujian untuk gelombang Anda.
+                                Silakan cek kembali nanti atau hubungi panitia.
+                            </p>
+                        </div>
+                    @endforelse
                 </div>
             </div>
         </div>

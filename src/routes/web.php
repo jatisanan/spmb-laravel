@@ -176,6 +176,7 @@ Route::middleware(['auth', 'admin'])
         ->name('student.')
         ->group(function () {
             Route::get('/dashboard', [\App\Http\Controllers\Student\DashboardController::class, 'index'])->name('dashboard');
+            Route::get('/dashboard/card-ujian', [\App\Http\Controllers\Student\DashboardController::class, 'cardUjian'])->name('dashboard.card-ujian');
             Route::post('/dashboard/upload-foto', [\App\Http\Controllers\Student\DashboardController::class, 'uploadFoto'])->name('dashboard.upload-foto');
 
             // ── Form Pendaftaran ──
