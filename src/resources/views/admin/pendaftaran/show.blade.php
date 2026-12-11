@@ -257,8 +257,26 @@
         </div>
 
         {{-- Berkas Pendaftaran --}}
-        <div class="rounded-2xl border border-[#e1e9da] bg-white p-5 shadow-sm">
-            <h3 class="display-font text-lg font-bold text-[#0d4a36] mb-4">Berkas Pendaftaran</h3>
+        <div class="rounded-2xl border border-[#e1e9da] bg-white p-5 shadow-sm"
+            x-data="{
+                editModal: false,
+                tambahModal: false,
+                editAction: '',
+                editLabel: '',
+                bukaEdit(url, label) {
+                    this.editAction = url;
+                    this.editLabel = label;
+                    this.editModal = true;
+                }
+            }">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="display-font text-lg font-bold text-[#0d4a36]">Berkas Pendaftaran</h3>
+                <button type="button" @click="tambahModal = true"
+                        class="inline-flex items-center gap-1.5 rounded-lg bg-[#0d4a36] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#176346]">
+                    <i data-lucide="upload" class="h-3.5 w-3.5"></i>
+                    Tambah Berkas
+                </button>
+            </div>
 
             @if ($pendaftaran->berkas->isEmpty())
                 <div class="rounded-xl border border-dashed border-[#d6dccf] bg-[#f8faf5] p-5 text-center">
@@ -278,28 +296,117 @@
                                     <p class="text-xs text-[#617064] truncate">{{ $b->nama_asli }}</p>
                                 </div>
                             </div>
-                            <div class="flex items-center gap-2 shrink-0">
-                                @if ($b->verified)
-                                    <span class="inline-flex items-center gap-1 rounded-full bg-[#e8f4df] px-2.5 py-1 text-xs font-bold text-[#175b31]">
-                                        <i data-lucide="check-circle" class="h-3 w-3"></i>
-                                        Terverifikasi
-                                    </span>
-                                @else
-                                    <span class="inline-flex items-center gap-1 rounded-full bg-[#fff2ca] px-2.5 py-1 text-xs font-bold text-[#805500]">
-                                        <i data-lucide="clock" class="h-3 w-3"></i>
-                                        Belum Diverifikasi
-                                    </span>
-                                @endif
+
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                {{-- Tombol Lihat --}}
                                 <a href="{{ asset('storage/' . $b->file_path) }}" target="_blank" rel="noopener noreferrer"
-                                   class="inline-flex items-center gap-1 rounded-lg border border-[#d6dccf] px-3 py-1.5 text-xs font-semibold text-[#244535] hover:bg-white">
-                                    <i data-lucide="eye" class="h-3 w-3"></i>
+                                class="inline-flex items-center gap-1 rounded-lg border border-[#d6dccf] bg-white px-3 py-1.5 text-xs font-semibold text-[#244535] hover:bg-[#f4f8ee]">
+                                    <i data-lucide="eye" class="h-3.5 w-3.5"></i>
                                     Lihat
                                 </a>
+
+                                {{-- Tombol Edit / Ganti Berkas --}}
+                                <button type="button"
+                                        @click="bukaEdit('{{ route('admin.pendaftaran.berkas.update', [$pendaftaran, $b]) }}', '{{ addslashes($b->label) }}')"
+                                        class="inline-flex items-center gap-1 rounded-lg border border-[#f0e0a8] bg-[#fff2ca] px-3 py-1.5 text-xs font-semibold text-[#805500] hover:bg-[#ffe8a3]">
+                                    <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+                                    Edit
+                                </button>
+
+                                {{-- Tombol Hapus --}}
+                                <form method="POST"
+                                    action="{{ route('admin.pendaftaran.berkas.destroy', [$pendaftaran, $b]) }}"
+                                    onsubmit="return confirm('Yakin hapus berkas {{ $b->label }}? File akan dihapus permanen.')"
+                                    class="inline">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit"
+                                            class="inline-flex items-center gap-1 rounded-lg border border-[#f2c1ae] bg-[#fff0ea] px-3 py-1.5 text-xs font-semibold text-[#963d21] hover:bg-[#963d21] hover:text-white">
+                                        <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                                        Hapus
+                                    </button>
+                                </form>
                             </div>
                         </div>
                     @endforeach
                 </div>
             @endif
+
+            {{-- Modal Edit / Ganti Berkas --}}
+            <div x-show="editModal" x-cloak
+                class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                <div @click.away="editModal = false"
+                    class="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl border border-[#e1e9da]">
+                    <div class="flex items-center justify-between mb-3">
+                        <h4 class="font-bold text-[#0d4a36]">Ganti Berkas: <span x-text="editLabel"></span></h4>
+                        <button type="button" @click="editModal = false" class="text-[#617064] hover:text-[#244535]">
+                            <i data-lucide="x" class="h-4 w-4"></i>
+                        </button>
+                    </div>
+                    <form method="POST" :action="editAction" enctype="multipart/form-data" class="space-y-4">
+                        @csrf
+                        @method('PATCH')
+                        <div>
+                            <label class="mb-1.5 block text-xs font-bold text-[#244535]">Pilih File Baru (JPG, PNG, WEBP, atau PDF • Maks 5MB)</label>
+                            <input type="file" name="file" accept=".jpg,.jpeg,.png,.webp,.pdf" required
+                                class="w-full rounded-lg border border-[#d6dccf] p-2 text-xs text-[#244535]">
+                        </div>
+                        <div class="flex justify-end gap-2">
+                            <button type="button" @click="editModal = false"
+                                    class="rounded-lg border border-[#d6dccf] px-4 py-2 text-xs font-semibold text-[#617064] hover:bg-[#f8faf5]">
+                                Batal
+                            </button>
+                            <button type="submit"
+                                    class="rounded-lg bg-[#0d4a36] px-4 py-2 text-xs font-bold text-white hover:bg-[#176346]">
+                                Simpan Pengganti
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            {{-- Modal Tambah Berkas Baru --}}
+            <div x-show="tambahModal" x-cloak
+                class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                <div @click.away="tambahModal = false"
+                    class="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl border border-[#e1e9da]">
+                    <div class="flex items-center justify-between mb-3">
+                        <h4 class="font-bold text-[#0d4a36]">Unggah Berkas Pendaftaran</h4>
+                        <button type="button" @click="tambahModal = false" class="text-[#617064] hover:text-[#244535]">
+                            <i data-lucide="x" class="h-4 w-4"></i>
+                        </button>
+                    </div>
+                    <form method="POST" action="{{ route('admin.pendaftaran.berkas.store', $pendaftaran) }}" enctype="multipart/form-data" class="space-y-4">
+                        @csrf
+                        <div>
+                            <label class="mb-1.5 block text-xs font-bold text-[#244535]">Jenis Berkas</label>
+                            <select name="jenis" required class="field-control">
+                                <option value="foto">Foto 3x4</option>
+                                <option value="akta_lahir">Akta Kelahiran</option>
+                                <option value="kartu_keluarga">Kartu Keluarga</option>
+                                <option value="ktp_orangtua">KTP Orang Tua</option>
+                                <option value="rapor">Rapor</option>
+                                <option value="ijazah">Ijazah</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="mb-1.5 block text-xs font-bold text-[#244535]">Pilih File (JPG, PNG, WEBP, atau PDF • Maks 5MB)</label>
+                            <input type="file" name="file" accept=".jpg,.jpeg,.png,.webp,.pdf" required
+                                class="w-full rounded-lg border border-[#d6dccf] p-2 text-xs text-[#244535]">
+                        </div>
+                        <div class="flex justify-end gap-2">
+                            <button type="button" @click="tambahModal = false"
+                                    class="rounded-lg border border-[#d6dccf] px-4 py-2 text-xs font-semibold text-[#617064] hover:bg-[#f8faf5]">
+                                Batal
+                            </button>
+                            <button type="submit"
+                                    class="rounded-lg bg-[#0d4a36] px-4 py-2 text-xs font-bold text-white hover:bg-[#176346]">
+                                Unggah Berkas
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
         </div>
 
         {{-- Form Update Verifikasi --}}

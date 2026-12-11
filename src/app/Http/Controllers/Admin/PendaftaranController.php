@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Jenjang;
 use App\Models\Pendaftaran;
 use App\Models\UjianPaket;
+use App\Models\BerkasPendaftaran;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -131,6 +132,74 @@ class PendaftaranController extends Controller
     {
         $pendaftaran->load(['jenjang', 'gelombang', 'berkas', 'pembayaran', 'user', 'ujianPaket', 'ujianSesi']);
         return view('admin.pendaftaran.show', compact('pendaftaran'));
+    }
+
+    public function storeBerkas(Request $request, Pendaftaran $pendaftaran): RedirectResponse
+    {
+        $validated = $request->validate([
+            'jenis' => ['required', 'string', 'max:50'],
+            'file'  => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'], // maks 5MB
+        ]);
+
+        // Jika jenis berkas yang sama sudah ada, hapus file lamanya agar tidak menumpuk
+        $existing = $pendaftaran->berkas()->where('jenis', $validated['jenis'])->first();
+        if ($existing) {
+            if ($existing->file_path) {
+                Storage::disk('public')->delete($existing->file_path);
+            }
+            $existing->delete();
+        }
+
+        $file = $request->file('file');
+        $path = $file->store('berkas/' . $pendaftaran->id, 'public');
+
+        $pendaftaran->berkas()->create([
+            'jenis'     => $validated['jenis'],
+            'file_path' => $path,
+            'nama_asli' => $file->getClientOriginalName(),
+            'verified'  => true, // Otomatis terverifikasi karena diunggah langsung oleh admin
+        ]);
+
+        return back()->with('success', 'Berkas pendaftaran berhasil ditambahkan.');
+    }
+
+    public function updateBerkas(Request $request, Pendaftaran $pendaftaran, BerkasPendaftaran $berkas): RedirectResponse
+    {
+        abort_unless($berkas->pendaftaran_id === $pendaftaran->id, 404);
+
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'], // maks 5MB
+        ]);
+
+        if ($berkas->file_path) {
+            Storage::disk('public')->delete($berkas->file_path);
+        }
+
+        $file = $request->file('file');
+        $path = $file->store('berkas/' . $pendaftaran->id, 'public');
+
+        $berkas->update([
+            'file_path' => $path,
+            'nama_asli' => $file->getClientOriginalName(),
+            'verified'  => true,
+        ]);
+
+        return back()->with('success', "Berkas {$berkas->label} berhasil diganti.");
+    }
+
+    public function destroyBerkas(Pendaftaran $pendaftaran, BerkasPendaftaran $berkas): RedirectResponse
+    {
+        abort_unless($berkas->pendaftaran_id === $pendaftaran->id, 404);
+
+        $label = $berkas->label;
+
+        if ($berkas->file_path) {
+            Storage::disk('public')->delete($berkas->file_path);
+        }
+
+        $berkas->delete();
+
+        return back()->with('success', "Berkas {$label} berhasil dihapus.");
     }
 
     public function edit(Pendaftaran $pendaftaran): View

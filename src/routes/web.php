@@ -64,6 +64,11 @@ Route::middleware(['auth', 'admin'])
         Route::patch('/pendaftaran/{pendaftaran}/daftar-ulang', [\App\Http\Controllers\Admin\PendaftaranController::class, 'updateDaftarUlang'])->name('pendaftaran.daftar-ulang');
         Route::delete('/pendaftaran/{pendaftaran}', [\App\Http\Controllers\Admin\PendaftaranController::class, 'destroy'])->name('pendaftaran.destroy');
 
+        // ---------- Berkas Pendaftaran (Admin) ----------
+        Route::post('/pendaftaran/{pendaftaran}/berkas', [\App\Http\Controllers\Admin\PendaftaranController::class, 'storeBerkas'])->name('pendaftaran.berkas.store');
+        Route::patch('/pendaftaran/{pendaftaran}/berkas/{berkas}', [\App\Http\Controllers\Admin\PendaftaranController::class, 'updateBerkas'])->name('pendaftaran.berkas.update');
+        Route::delete('/pendaftaran/{pendaftaran}/berkas/{berkas}', [\App\Http\Controllers\Admin\PendaftaranController::class, 'destroyBerkas'])->name('pendaftaran.berkas.destroy');
+
         // ---------- Jenjang ----------
         Route::get('/jenjang', [\App\Http\Controllers\Admin\JenjangController::class, 'index'])->name('jenjang.index');
         Route::get('/jenjang/{jenjang}/edit', [\App\Http\Controllers\Admin\JenjangController::class, 'edit'])->name('jenjang.edit');
