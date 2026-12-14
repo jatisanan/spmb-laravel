@@ -18,20 +18,18 @@ class UjianPaketController extends Controller
         $jenjangs = Jenjang::where('aktif', true)
             ->orderBy('urutan')
             ->with(['ujianPakets' => function ($q) {
-                // Muat count dari seluruh jenis relasi soal agar tidak 0
                 $q->withCount([
                         'soals',
                         'soalsPgKompleks',
                         'soalsBenarSalah',
                         'soalsAngket',
                         'soalUraians',
-                        'soalsChecklist', // ✅ CHECKLIST
+                        'soalsChecklist',
                     ])
                   ->orderByDesc('created_at');
             }])
             ->get();
 
-        // Transformasi untuk menjumlahkan total seluruh jenis soal pada setiap paket
         foreach ($jenjangs as $jenjang) {
             foreach ($jenjang->ujianPakets as $paket) {
                 $paket->soals_count =
@@ -40,7 +38,7 @@ class UjianPaketController extends Controller
                     ($paket->soals_benar_salah_count ?? 0) +
                     ($paket->soals_angket_count ?? 0) +
                     ($paket->soal_uraians_count ?? 0) +
-                    ($paket->soals_checklist_count ?? 0); // ✅ CHECKLIST
+                    ($paket->soals_checklist_count ?? 0);
             }
         }
 
@@ -64,15 +62,14 @@ class UjianPaketController extends Controller
         $paket = UjianPaket::create([
             'jenjang_id'     => $data['jenjang_id'],
             'judul'          => $data['judul'],
-            'kategori_ujian' => $data['kategori_ujian'], // Simpan kategori ujian dengan benar
+            'kategori_ujian' => $data['kategori_ujian'],
             'deskripsi'      => $data['deskripsi'] ?? null,
             'durasi_menit'   => $data['durasi_menit'],
-            'acak_soal'      => $request->has('acak_soal'),
-            'acak_opsi'      => $request->has('acak_opsi'),
-            'aktif'          => true, // Sesuaikan dengan kolom aktif/is_active di database Anda
+            'acak_soal'      => $request->boolean('acak_soal'),
+            'acak_opsi'      => $request->boolean('acak_opsi'),
+            'aktif'          => true,
         ]);
 
-        // Cek kategori ujian untuk menentukan arah redirect halaman kelola soal
         if ($paket->kategori_ujian === 'uraian') {
             return redirect()->route('admin.cbt.soal.uraian.index', $paket)
                 ->with('success', 'Paket ujian uraian berhasil dibuat. Silakan tambahkan butir soal.');
@@ -82,37 +79,43 @@ class UjianPaketController extends Controller
             ->with('success', 'Paket ujian berhasil dibuat. Silakan tambahkan butir soal.');
     }
 
+    /**
+     * Update info dasar sekaligus pengaturan acak & status aktif paket
+     */
     public function updatePaket(Request $request, UjianPaket $paket)
     {
         Log::info('MENCOBA UPDATE PAKET ID: ' . $paket->id, $request->all());
 
         $data = $request->validate([
-            'judul'          => 'required|string|max:255',
-            'kategori_ujian' => 'required|string',
-            'deskripsi'      => 'nullable|string|max:1000',
-            'durasi_menit'   => 'required|integer|min:5|max:300',
-            'acak_soal'      => 'nullable|boolean',
-            'acak_opsi'      => 'nullable|boolean',
+            'judul'        => 'required|string|max:255',
+            'deskripsi'    => 'nullable|string|max:1000',
+            'durasi_menit' => 'required|integer|min:5|max:300',
+            'acak_soal'    => 'nullable|boolean',
+            'acak_opsi'    => 'nullable|boolean',
+            'aktif'        => 'nullable|boolean',
         ]);
 
         $paket->update([
-            'judul'          => $data['judul'],
-            'kategori_ujian' => $data['kategori_ujian'],
-            'deskripsi'      => $data['deskripsi'] ?? null,
-            'durasi_menit'   => $data['durasi_menit'],
-            'acak_soal'      => $request->boolean('acak_soal'),
-            'acak_opsi'      => $request->boolean('acak_opsi'),
+            'judul'        => $data['judul'],
+            'deskripsi'    => $data['deskripsi'] ?? null,
+            'durasi_menit' => $data['durasi_menit'],
+            'acak_soal'    => $request->boolean('acak_soal'),
+            'acak_opsi'    => $request->boolean('acak_opsi'),
+            'aktif'        => $request->boolean('aktif'),
         ]);
 
-        Log::info('PAKET BERHASIL DIUPDATE. KATEGORI TERBARU:', ['id' => $paket->id, 'kategori' => $paket->kategori_ujian]);
+        Log::info('PAKET BERHASIL DIUPDATE:', [
+            'id'        => $paket->id,
+            'acak_soal' => $paket->acak_soal,
+            'acak_opsi' => $paket->acak_opsi,
+            'aktif'     => $paket->aktif,
+        ]);
 
         return back()->with('success', 'Pengaturan paket ujian berhasil diperbarui.');
     }
 
     public function showSoal(UjianPaket $paket)
     {
-        Log::info('MENGAKSES KELOLA SOAL UNTUK PAKET:', ['id' => $paket->id, 'judul' => $paket->judul, 'kategori_ujian' => $paket->kategori_ujian]);
-
         $isSma = $paket->isSma();
         $opsiList = $paket->daftarOpsi();
 
@@ -137,7 +140,6 @@ class UjianPaketController extends Controller
                 $paket->setRelation('soals', $paket->soalUraians);
                 return view('admin.cbt.soal.uraian', compact('paket', 'isSma'));
 
-            // ✅ CHECKLIST
             case 'checklist':
                 $paket->load(['jenjang', 'soalsChecklist' => fn($q) => $q->orderBy('urutan')->orderBy('id')]);
                 $paket->setRelation('soals', $paket->soalsChecklist);
@@ -162,7 +164,6 @@ class UjianPaketController extends Controller
     {
         $paketId = $paket->id;
 
-        // Hapus file gambar soal terkait jika ada
         foreach ($paket->soals as $soal) {
             if ($soal->gambar) {
                 Storage::disk('public')->delete($soal->gambar);
@@ -175,15 +176,12 @@ class UjianPaketController extends Controller
             }
         }
 
-        // Matikan foreign key check di SQLite agar tidak mencari tabel gelombangs yang hilang
         DB::statement('PRAGMA foreign_keys = OFF;');
 
-        // Hapus data terkait secara manual
         DB::table('gelombang_ujian_pakets')->where('ujian_paket_id', $paketId)->delete();
         DB::table('ujian_soals')->where('ujian_paket_id', $paketId)->delete();
         DB::table('ujian_pakets')->where('id', $paketId)->delete();
 
-        // Nyalakan kembali foreign key check
         DB::statement('PRAGMA foreign_keys = ON;');
 
         return redirect()
@@ -200,7 +198,7 @@ class UjianPaketController extends Controller
             'soalsBenarSalah',
             'soalsAngket',
             'soalUraians',
-            'soalsChecklist', // ✅ CHECKLIST
+            'soalsChecklist',
         ]);
 
         $pendaftaran = new \App\Models\Pendaftaran([
@@ -321,7 +319,6 @@ class UjianPaketController extends Controller
             ]);
         }
 
-        // ✅ CHECKLIST
         foreach ($paket->soalsChecklist ?? collect() as $idx => $soal) {
             $rawItems = $soal->items_json ?? [];
             while (is_string($rawItems)) {

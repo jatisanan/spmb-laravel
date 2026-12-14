@@ -149,7 +149,11 @@
             @endif
                 <form method="POST" action="{{ route('logout') }}" class="inline">
                     @csrf
-                    <button type="submit" class="text-[#d6e3d0] hover:text-[#f1cf72]">Logout</button>
+                    <button type="submit"
+                            class="inline-flex items-center gap-1.5 rounded border border-red-400/50 bg-red-600/20 px-4 py-2 font-semibold text-red-200 transition hover:border-red-500 hover:bg-red-600 hover:text-white">
+                        <i data-lucide="log-out" class="h-4 w-4"></i>
+                        <span>Logout</span>
+                    </button>
                 </form>
             @else
                 <a href="{{ route('login') }}" class="rounded border border-white/40 px-4 py-2 font-semibold hover:bg-white/10">
@@ -197,8 +201,10 @@
             @auth
                 <form method="POST" action="{{ route('logout') }}" class="mt-2">
                     @csrf
-                    <button type="submit" class="w-full rounded border border-white/30 px-4 py-2.5 font-semibold text-[#d6e3d0] hover:bg-white/10">
-                        Logout
+                    <button type="submit"
+                            class="w-full inline-flex items-center justify-center gap-2 rounded border border-red-400/50 bg-red-600/20 px-4 py-2.5 font-semibold text-red-200 transition hover:border-red-500 hover:bg-red-600 hover:text-white">
+                        <i data-lucide="log-out" class="h-4 w-4"></i>
+                        <span>Logout</span>
                     </button>
                 </form>
             @endauth

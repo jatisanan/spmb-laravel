@@ -79,44 +79,42 @@
     ];
 @endphp
 
-<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5 mb-5">
+<div class="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5 mb-5">
     @foreach ($cards as $c)
-        <div class="rounded-xl border border-[#e1e9da] bg-white p-4 shadow-sm flex flex-col">
+        <div class="rounded-xl border border-[#e1e9da] bg-white p-4 shadow-sm flex flex-col min-w-0">
             <div class="flex items-start gap-3">
                 <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full {{ $c['color'] }}">
                     <i data-lucide="{{ $c['icon'] }}" class="h-4 w-4"></i>
                 </div>
                 <div class="min-w-0 flex-1">
-                    <p class="text-xs text-[#617064] truncate">{{ $c['label'] }}</p>
-                    <p class="text-lg font-bold text-[#0d4a36]">{{ $c['value'] }}</p>
+                    <p class="text-xs font-medium text-[#617064] leading-tight">{{ $c['label'] }}</p>
+                    <p class="text-xl font-bold text-[#0d4a36] mt-0.5">{{ $c['value'] }}</p>
                 </div>
             </div>
 
             <div class="mt-3 space-y-2 flex-1 flex flex-col justify-end">
 
                 {{-- KOTAK SMP --}}
-                <div class="rounded-lg border border-[#c5d9e8] bg-[#f4f8fc] px-2.5 py-1.5">
-                    <div class="flex items-center justify-between gap-1 mb-1">
+                <div class="rounded-lg border border-[#c5d9e8] bg-[#f4f8fc] px-3 py-2">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
                         <span class="text-[11px] font-bold text-[#1e4d75]">SMP</span>
                         <span class="text-[11px] font-bold text-[#0d4a36]">{{ $c['smp']['total'] }} orang</span>
                     </div>
-                    <div class="flex items-center gap-2 text-[10px] text-[#617064]">
-                        <span class="whitespace-nowrap">Laki-laki: <strong class="text-[#1e4d75]">{{ $c['smp']['laki'] }}</strong></span>
-                        <span class="text-[#a5b0a8]">·</span>
-                        <span class="whitespace-nowrap">Perempuan: <strong class="text-[#963d21]">{{ $c['smp']['perempuan'] }}</strong></span>
+                    <div class="grid grid-cols-2 gap-1 pt-1 border-t border-[#c5d9e8]/60 text-[11px] text-[#617064]">
+                        <span>L: <strong class="text-[#1e4d75]">{{ $c['smp']['laki'] }}</strong></span>
+                        <span class="text-right">P: <strong class="text-[#963d21]">{{ $c['smp']['perempuan'] }}</strong></span>
                     </div>
                 </div>
 
                 {{-- KOTAK SMA --}}
-                <div class="rounded-lg border border-[#d6dccf] bg-[#f7f9f4] px-2.5 py-1.5">
-                    <div class="flex items-center justify-between gap-1 mb-1">
+                <div class="rounded-lg border border-[#d6dccf] bg-[#f7f9f4] px-3 py-2">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
                         <span class="text-[11px] font-bold text-[#4b5347]">SMA</span>
                         <span class="text-[11px] font-bold text-[#0d4a36]">{{ $c['sma']['total'] }} orang</span>
                     </div>
-                    <div class="flex items-center gap-2 text-[10px] text-[#617064]">
-                        <span class="whitespace-nowrap">Laki-laki: <strong class="text-[#4b5347]">{{ $c['sma']['laki'] }}</strong></span>
-                        <span class="text-[#a5b0a8]">·</span>
-                        <span class="whitespace-nowrap">Perempuan: <strong class="text-[#963d21]">{{ $c['sma']['perempuan'] }}</strong></span>
+                    <div class="grid grid-cols-2 gap-1 pt-1 border-t border-[#d6dccf]/60 text-[11px] text-[#617064]">
+                        <span>L: <strong class="text-[#4b5347]">{{ $c['sma']['laki'] }}</strong></span>
+                        <span class="text-right">P: <strong class="text-[#963d21]">{{ $c['sma']['perempuan'] }}</strong></span>
                     </div>
                 </div>
 

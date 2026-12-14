@@ -110,6 +110,7 @@ Route::middleware(['auth', 'admin'])
         Route::get('/cbt', [\App\Http\Controllers\Admin\UjianPaketController::class, 'index'])->name('cbt.index');
         Route::post('/cbt/paket', [\App\Http\Controllers\Admin\UjianPaketController::class, 'storePaket'])->name('cbt.paket.store');
         Route::patch('/cbt/paket/{paket}', [\App\Http\Controllers\Admin\UjianPaketController::class, 'updatePaket'])->name('cbt.paket.update');
+        Route::patch('/cbt/paket/{paket}/pengaturan', [\App\Http\Controllers\Admin\UjianPaketController::class, 'updatePengaturan'])->name('cbt.paket.pengaturan');
         Route::patch('/cbt/paket/{paket}/toggle', [\App\Http\Controllers\Admin\UjianPaketController::class, 'togglePaket'])->name('cbt.paket.toggle');
         Route::delete('/cbt/paket/{paket}', [\App\Http\Controllers\Admin\UjianPaketController::class, 'destroyPaket'])->name('cbt.paket.destroy');
         Route::get('/cbt/paket/{paket}/preview', [\App\Http\Controllers\Admin\UjianPaketController::class, 'preview'])->name('cbt.paket.preview');

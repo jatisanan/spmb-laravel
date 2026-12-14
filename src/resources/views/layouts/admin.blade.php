@@ -50,11 +50,28 @@
         .sidebar-link.active { background: #d8ae45; color: #073528; }
         .sidebar-link.active:hover { background: #efd175; }
 
-        /* Mini sidebar (tablet) — sembunyikan label */
+        /* Judul Grup Menu Sidebar */
+        .sidebar-group-title {
+            padding: .95rem 1rem .35rem;
+            font-size: .65rem;
+            font-weight: 800;
+            letter-spacing: .12em;
+            text-transform: uppercase;
+            color: rgba(233, 210, 139, 0.75);
+            white-space: nowrap;
+        }
+
+        /* Mini sidebar (tablet) — sembunyikan label & ganti judul grup jadi garis tipis */
         @media (min-width: 768px) and (max-width: 1023.98px) {
             .sidebar-label { display: none; }
             .sidebar-link { justify-content: center; padding: .75rem; }
             .sidebar-brand-text { display: none; }
+            .sidebar-group-title {
+                font-size: 0;
+                padding: 0;
+                margin: .65rem .5rem;
+                border-top: 1px solid rgba(255,255,255,.12);
+            }
         }
 
         .field-control {
@@ -131,29 +148,36 @@
 
         {{-- Menu --}}
         <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+            {{-- Utama --}}
             <a href="{{ route('admin.dashboard') }}"
                class="sidebar-link {{ request()->routeIs('admin.dashboard') ? 'active' : '' }}"
                title="Dashboard">
                 <i data-lucide="layout-dashboard" class="h-4 w-4 shrink-0"></i>
                 <span class="sidebar-label">Dashboard</span>
             </a>
+
+            {{-- Grup 1: Penerimaan & Seleksi --}}
+            <p class="sidebar-group-title">Penerimaan & Seleksi</p>
             <a href="{{ route('admin.pendaftaran.index') }}"
                class="sidebar-link {{ request()->routeIs('admin.pendaftaran.*') ? 'active' : '' }}"
                title="Data Pendaftaran">
                 <i data-lucide="clipboard-list" class="h-4 w-4 shrink-0"></i>
                 <span class="sidebar-label">Data Pendaftaran</span>
             </a>
+            <a href="{{ route('admin.pembayaran.index') }}"
+               class="sidebar-link {{ request()->routeIs('admin.pembayaran.*') ? 'active' : '' }}"
+               title="Pembayaran">
+                <i data-lucide="wallet" class="h-4 w-4 shrink-0"></i>
+                <span class="sidebar-label">Pembayaran</span>
+            </a>
+
+            {{-- Grup 2: Ujian CBT --}}
+            <p class="sidebar-group-title">Ujian CBT</p>
             <a href="{{ route('admin.cbt.index') }}"
                class="sidebar-link {{ request()->routeIs('admin.cbt.index') || request()->routeIs('admin.cbt.paket.*') || request()->routeIs('admin.cbt.soal.*') ? 'active' : '' }}"
-               title="Ujian CBT">
+               title="Soal Ujian CBT">
                 <i data-lucide="file-question" class="h-4 w-4 shrink-0"></i>
                 <span class="sidebar-label">Soal Ujian CBT</span>
-            </a>
-            <a href="{{ route('admin.cbt.hasil.index') }}"
-               class="sidebar-link {{ request()->routeIs('admin.cbt.hasil.*') ? 'active' : '' }}"
-               title="Hasil Ujian CBT">
-                <i data-lucide="bar-chart-3" class="h-4 w-4 shrink-0"></i>
-                <span class="sidebar-label">Hasil Ujian CBT</span>
             </a>
             <a href="{{ route('admin.cbt.monitor') }}"
                class="sidebar-link {{ request()->routeIs('admin.cbt.monitor*') ? 'active' : '' }}"
@@ -161,25 +185,30 @@
                 <i data-lucide="activity" class="h-4 w-4 shrink-0"></i>
                 <span class="sidebar-label">Monitor Ujian CBT</span>
             </a>
+            <a href="{{ route('admin.cbt.hasil.index') }}"
+               class="sidebar-link {{ request()->routeIs('admin.cbt.hasil.*') ? 'active' : '' }}"
+               title="Hasil Ujian CBT">
+                <i data-lucide="bar-chart-3" class="h-4 w-4 shrink-0"></i>
+                <span class="sidebar-label">Hasil Ujian CBT</span>
+            </a>
+
+            {{-- Grup 3: Master & Tarif --}}
+            <p class="sidebar-group-title">Master & Tarif</p>
             <a href="{{ route('admin.jenjang.index') }}"
                class="sidebar-link {{ request()->routeIs('admin.jenjang.*') ? 'active' : '' }}"
                title="Jenjang & Gelombang">
                 <i data-lucide="graduation-cap" class="h-4 w-4 shrink-0"></i>
                 <span class="sidebar-label">Jenjang & Gelombang</span>
             </a>
-            <a href="{{ route('admin.pembayaran.index') }}"
-            class="sidebar-link {{ request()->routeIs('admin.pembayaran.*') ? 'active' : '' }}"
-            title="Pembayaran">
-                <i data-lucide="wallet" class="h-4 w-4 shrink-0"></i>
-                <span class="sidebar-label">Pembayaran</span>
-            </a>
-
             <a href="{{ route('admin.info-pembayaran.index') }}"
-            class="sidebar-link {{ request()->routeIs('admin.info-pembayaran.*') ? 'active' : '' }}"
-            title="Info Pembayaran">
+               class="sidebar-link {{ request()->routeIs('admin.info-pembayaran.*') ? 'active' : '' }}"
+               title="Info Pembayaran">
                 <i data-lucide="settings-2" class="h-4 w-4 shrink-0"></i>
                 <span class="sidebar-label">Info Pembayaran</span>
             </a>
+
+            {{-- Grup 4: Publikasi & Sistem --}}
+            <p class="sidebar-group-title">Publikasi & Sistem</p>
             <a href="{{ route('admin.pengumuman.index') }}"
                class="sidebar-link {{ request()->routeIs('admin.pengumuman.*') ? 'active' : '' }}"
                title="Pengumuman">
@@ -194,8 +223,8 @@
             </a>
             @if (auth()->user()->isSuperAdmin())
                 <a href="{{ route('admin.pengguna.index') }}"
-                class="sidebar-link {{ request()->routeIs('admin.pengguna.*') ? 'active' : '' }}"
-                title="Pengguna">
+                   class="sidebar-link {{ request()->routeIs('admin.pengguna.*') ? 'active' : '' }}"
+                   title="Pengguna">
                     <i data-lucide="users" class="h-4 w-4 shrink-0"></i>
                     <span class="sidebar-label">Pengguna</span>
                 </a>

@@ -31,46 +31,76 @@
 @php
     $bd = $stats['breakdown'];
     $cards = [
-        ['label' => 'Total Pendaftar', 'value' => $stats['total'], 'color' => 'bg-[#edf1ec] text-[#42604c]', 'icon' => 'users', 'smp' => $bd['total']['smp'], 'sma' => $bd['total']['sma']],
-        ['label' => 'Menunggu Verifikasi', 'value' => $stats['menunggu_verifikasi'], 'color' => 'bg-[#fff2ca] text-[#805500]', 'icon' => 'clock', 'smp' => $bd['verifikasi_menunggu']['smp'], 'sma' => $bd['verifikasi_menunggu']['sma']],
-        ['label' => 'Terverifikasi', 'value' => $stats['terverifikasi'], 'color' => 'bg-[#e8f4df] text-[#175b31]', 'icon' => 'check-circle', 'smp' => $bd['verifikasi_terverifikasi']['smp'], 'sma' => $bd['verifikasi_terverifikasi']['sma']],
-        ['label' => 'Lulus', 'value' => $stats['lulus'], 'color' => 'bg-[#e8f4df] text-[#175b31]', 'icon' => 'award', 'smp' => $bd['lulus']['smp'], 'sma' => $bd['lulus']['sma']],
+        [
+            'label' => 'Total Pendaftar',
+            'value' => $stats['total'],
+            'color' => 'bg-[#edf1ec] text-[#42604c]',
+            'icon'  => 'users',
+            'smp'   => $bd['total']['smp'],
+            'sma'   => $bd['total']['sma'],
+        ],
+        [
+            'label' => 'Menunggu Verifikasi',
+            'value' => $stats['menunggu_verifikasi'],
+            'color' => 'bg-[#fff2ca] text-[#805500]',
+            'icon'  => 'clock',
+            'smp'   => $bd['verifikasi_menunggu']['smp'],
+            'sma'   => $bd['verifikasi_menunggu']['sma'],
+        ],
+        [
+            'label' => 'Terverifikasi',
+            'value' => $stats['terverifikasi'],
+            'color' => 'bg-[#e8f4df] text-[#175b31]',
+            'icon'  => 'check-circle',
+            'smp'   => $bd['verifikasi_terverifikasi']['smp'],
+            'sma'   => $bd['verifikasi_terverifikasi']['sma'],
+        ],
+        [
+            'label' => 'Lulus',
+            'value' => $stats['lulus'],
+            'color' => 'bg-[#e8f4df] text-[#175b31]',
+            'icon'  => 'award',
+            'smp'   => $bd['lulus']['smp'],
+            'sma'   => $bd['lulus']['sma'],
+        ],
     ];
 @endphp
 
-<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-5">
+<div class="grid gap-3 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 mb-5">
     @foreach ($cards as $c)
-        <div class="rounded-xl border border-[#e1e9da] bg-white p-4 shadow-sm">
+        <div class="rounded-xl border border-[#e1e9da] bg-white p-4 shadow-sm flex flex-col min-w-0">
             <div class="flex items-start gap-3">
                 <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full {{ $c['color'] }}">
                     <i data-lucide="{{ $c['icon'] }}" class="h-4 w-4"></i>
                 </div>
                 <div class="min-w-0 flex-1">
-                    <p class="text-xs text-[#617064]">{{ $c['label'] }}</p>
-                    <p class="text-lg font-bold text-[#0d4a36]">{{ $c['value'] }}</p>
-                    <div class="mt-2 space-y-2">
-                        <div class="rounded-lg border border-[#c5d9e8] bg-[#f4f8fc] px-2.5 py-1.5">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-[11px] font-bold text-[#1e4d75]">SMP</span>
-                                <span class="text-[11px] font-bold text-[#0d4a36]">{{ $c['smp']['total'] }} orang</span>
-                            </div>
-                            <div class="mt-0.5 flex flex-wrap items-center gap-x-2 text-[10px] text-[#617064]">
-                                <span>Laki-laki: <strong class="text-[#1e4d75]">{{ $c['smp']['laki'] }}</strong></span>
-                                <span class="text-[#a5b0a8]">·</span>
-                                <span>Perempuan: <strong class="text-[#963d21]">{{ $c['smp']['perempuan'] }}</strong></span>
-                            </div>
-                        </div>
-                        <div class="rounded-lg border border-[#d6dccf] bg-[#f7f9f4] px-2.5 py-1.5">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="text-[11px] font-bold text-[#4b5347]">SMA</span>
-                                <span class="text-[11px] font-bold text-[#0d4a36]">{{ $c['sma']['total'] }} orang</span>
-                            </div>
-                            <div class="mt-0.5 flex flex-wrap items-center gap-x-2 text-[10px] text-[#617064]">
-                                <span>Laki-laki: <strong class="text-[#4b5347]">{{ $c['sma']['laki'] }}</strong></span>
-                                <span class="text-[#a5b0a8]">·</span>
-                                <span>Perempuan: <strong class="text-[#963d21]">{{ $c['sma']['perempuan'] }}</strong></span>
-                            </div>
-                        </div>
+                    <p class="text-xs font-medium text-[#617064] leading-tight">{{ $c['label'] }}</p>
+                    <p class="text-xl font-bold text-[#0d4a36] mt-0.5">{{ $c['value'] }}</p>
+                </div>
+            </div>
+
+            <div class="mt-3 space-y-2 flex-1 flex flex-col justify-end">
+                {{-- KOTAK SMP --}}
+                <div class="rounded-lg border border-[#c5d9e8] bg-[#f4f8fc] px-3 py-2">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <span class="text-[11px] font-bold text-[#1e4d75]">SMP</span>
+                        <span class="text-[11px] font-bold text-[#0d4a36]">{{ $c['smp']['total'] }} orang</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1 pt-1 border-t border-[#c5d9e8]/60 text-[11px] text-[#617064]">
+                        <span>L: <strong class="text-[#1e4d75]">{{ $c['smp']['laki'] }}</strong></span>
+                        <span class="text-right">P: <strong class="text-[#963d21]">{{ $c['smp']['perempuan'] }}</strong></span>
+                    </div>
+                </div>
+
+                {{-- KOTAK SMA --}}
+                <div class="rounded-lg border border-[#d6dccf] bg-[#f7f9f4] px-3 py-2">
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                        <span class="text-[11px] font-bold text-[#4b5347]">SMA</span>
+                        <span class="text-[11px] font-bold text-[#0d4a36]">{{ $c['sma']['total'] }} orang</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1 pt-1 border-t border-[#d6dccf]/60 text-[11px] text-[#617064]">
+                        <span>L: <strong class="text-[#4b5347]">{{ $c['sma']['laki'] }}</strong></span>
+                        <span class="text-right">P: <strong class="text-[#963d21]">{{ $c['sma']['perempuan'] }}</strong></span>
                     </div>
                 </div>
             </div>
@@ -79,12 +109,12 @@
 </div>
 
 <form method="GET" action="{{ route('admin.pendaftaran.index') }}" class="rounded-2xl border border-[#e1e9da] bg-white p-4 sm:p-5 shadow-sm mb-5">
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <div class="sm:col-span-2">
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-12">
+        <div class="sm:col-span-2 lg:col-span-4">
             <label for="q" class="mb-1.5 block text-xs font-bold text-[#244535]">Cari</label>
             <input type="search" name="q" id="q" value="{{ request('q') }}" placeholder="Nama, nomor, NISN, atau WA..." class="field-control">
         </div>
-        <div>
+        <div class="lg:col-span-2">
             <label for="jenjang_id" class="mb-1.5 block text-xs font-bold text-[#244535]">Jenjang</label>
             <select name="jenjang_id" id="jenjang_id" class="field-control">
                 <option value="">Semua</option>
@@ -93,7 +123,7 @@
                 @endforeach
             </select>
         </div>
-        <div>
+        <div class="lg:col-span-3">
             <label for="status_verifikasi" class="mb-1.5 block text-xs font-bold text-[#244535]">Verifikasi</label>
             <select name="status_verifikasi" id="status_verifikasi" class="field-control">
                 <option value="">Semua</option>
@@ -102,7 +132,7 @@
                 @endforeach
             </select>
         </div>
-        <div>
+        <div class="lg:col-span-3">
             <label for="status_kelulusan" class="mb-1.5 block text-xs font-bold text-[#244535]">Kelulusan</label>
             <select name="status_kelulusan" id="status_kelulusan" class="field-control">
                 <option value="">Semua</option>
@@ -208,7 +238,7 @@
                                 'verifikasi' => $p->status_verifikasi,
                                 'catatan' => $p->catatan_verifikasi ?? '',
                                 'ujian' => $p->status_ujian,
-                                'metode-ujian' => $p->metode_ujian ?? 'link_eksternal',
+                                'metode-ujian' => $p->metode_ujian ?? 'cbt_internal',
                                 'ujian-paket-ids' => json_encode($p->ujianPakets ? $p->ujianPakets->map(fn($item) => (string)$item->id)->toArray() : []),
                                 'tanggal-ujian' => $p->tanggal_ujian?->format('Y-m-d') ?? '',
                                 'link-ujian' => $p->link_ujian ?? '',
@@ -422,19 +452,33 @@
                 </div>
             </div>
 
-            {{-- Metode Ujian --}}
+            {{-- === SECTION: JENIS UJIAN (tampil di Terjadwal, Ujian Dibuka, Sudah Ujian) === --}}
             <div id="wrap-metode-ujian" class="hidden">
-                <label class="mb-2 block text-xs font-bold text-[#244535]">Metode Pelaksanaan Ujian</label>
+                <label class="mb-2 block text-xs font-bold text-[#244535]">
+                    Jenis Ujian <span class="text-red-600">*</span>
+                </label>
                 <div class="radio-btn-group">
+                    {{-- TAMBAHKAN checked DI SINI --}}
+                    <input type="radio" name="metode_ujian" id="metode-cbt" value="cbt_internal" checked>
+                    <label for="metode-cbt">CBT Internal Sistem</label>
+
                     <input type="radio" name="metode_ujian" id="metode-link" value="link_eksternal">
                     <label for="metode-link">Link Eksternal (Google Form / Lainnya)</label>
-
-                    <input type="radio" name="metode_ujian" id="metode-cbt" value="cbt_internal">
-                    <label for="metode-cbt">CBT Internal Sistem</label>
                 </div>
             </div>
 
-            {{-- Pilihan Paket Soal CBT (Checkbox Multi-Select Tahapan Tes) --}}
+            {{-- === SECTION: TANGGAL UJIAN (wajib hanya saat Terjadwal) === --}}
+            <div id="wrap-tgl-ujian" class="hidden">
+                <label class="mb-1.5 block text-xs font-bold text-[#244535]">
+                    Tanggal Ujian <span id="tgl-required-star" class="text-red-600">*</span>
+                </label>
+                <input type="date" name="tanggal_ujian" id="input-tanggal-ujian" class="field-control">
+                <p id="hint-tgl-ujian" class="mt-1 text-[11px] text-[#617064]">
+                    Tanggal ujian wajib diisi saat penjadwalan.
+                </p>
+            </div>
+
+            {{-- === SECTION: PILIHAN PAKET CBT === --}}
             <div id="wrap-paket-cbt" class="hidden">
                 <label class="mb-1.5 block text-xs font-bold text-[#244535]">
                     Pilih Paket Soal Tahapan Tes (<span id="label-jenjang-cbt"></span>) <span class="text-red-600">*</span>
@@ -447,23 +491,19 @@
                 </p>
             </div>
 
-            {{-- Link Ujian Eksternal --}}
+            {{-- === SECTION: LINK UJIAN EKSTERNAL === --}}
             <div id="wrap-link-ujian" class="hidden">
-                <label class="mb-1.5 block text-xs font-bold text-[#244535]">Link Ujian (URL)</label>
+                <label class="mb-1.5 block text-xs font-bold text-[#244535]">
+                    Link Ujian (URL) <span class="text-red-600">*</span>
+                </label>
                 <input type="url" name="link_ujian" id="input-link-ujian" class="field-control" placeholder="https://forms.gle/...">
-                <p class="mt-1 text-[11px] text-[#617064]">Link ini hanya bisa diklik santri saat status diubah ke <strong>Ujian Dibuka</strong>.</p>
+                <p class="mt-1 text-[11px] text-[#617064]">Link ini hanya bisa diklik santri saat status <strong>Ujian Dibuka</strong>.</p>
             </div>
 
-            {{-- Tanggal & Nilai --}}
-            <div class="grid gap-3 sm:grid-cols-2">
-                <div id="wrap-tgl-ujian" class="hidden">
-                    <label class="mb-1.5 block text-xs font-bold text-[#244535]">Tanggal Ujian</label>
-                    <input type="date" name="tanggal_ujian" id="input-tanggal-ujian" class="field-control">
-                </div>
-                <div id="wrap-nilai-ujian" class="hidden">
-                    <label class="mb-1.5 block text-xs font-bold text-[#244535]">Nilai Ujian</label>
-                    <input type="text" name="nilai_ujian" id="input-nilai-ujian" class="field-control" placeholder="Contoh: 88">
-                </div>
+            {{-- === SECTION: NILAI UJIAN (hanya saat Sudah Ujian) === --}}
+            <div id="wrap-nilai-ujian" class="hidden">
+                <label class="mb-1.5 block text-xs font-bold text-[#244535]">Nilai Ujian</label>
+                <input type="text" name="nilai_ujian" id="input-nilai-ujian" class="field-control" placeholder="Contoh: 88">
             </div>
 
             <button type="submit" class="btn-save w-full rounded-lg bg-[#0d4a36] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#176346]">Simpan Ujian</button>
@@ -576,6 +616,9 @@
 (function () {
     'use strict';
 
+    // ==========================================
+    // 1. KONFIGURASI & STATE
+    // ==========================================
     const CSRF = document.querySelector('meta[name="csrf-token"]').content;
     const PAKET_BY_JENJANG = @json($paketUjianByJenjang);
     const ROUTES = {
@@ -586,7 +629,6 @@
         destroy: '{{ route("admin.pendaftaran.destroy", ":id") }}',
     };
 
-    // 1. STATE MANAGEMENT
     const state = {};
     let currentPendaftaranId = null;
 
@@ -609,7 +651,7 @@
             status_verifikasi: btn.dataset.verifikasi,
             catatan_verifikasi: btn.dataset.catatan,
             status_ujian: btn.dataset.ujian,
-            metode_ujian: btn.dataset.metodeUjian || 'link_eksternal',
+            metode_ujian: btn.dataset.metodeUjian || 'cbt_internal',
             ujian_paket_ids: paketIds,
             tanggal_ujian: btn.dataset.tanggalUjian,
             link_ujian: btn.dataset.linkUjian || '',
@@ -625,7 +667,9 @@
         };
     });
 
-    // Fungsi untuk merender checkbox paket CBT berdasarkan jenjang (Fleksibel Array/String)
+    // ==========================================
+    // 2. FUNGSI POPULATE PAKET CBT (Dipindah ke atas)
+    // ==========================================
     function populatePaketCbtOptions(jenjangId, jenjangNama, selectedPaketIds) {
         const container = document.getElementById('container-paket-cbt');
         const labelJenjang = document.getElementById('label-jenjang-cbt');
@@ -639,7 +683,7 @@
             hint.innerHTML = `<span class="text-[#963d21] font-semibold">Belum ada paket soal aktif untuk jenjang ${jenjangNama}. Buat dulu di menu Ujian CBT.</span>`;
         } else {
             hint.textContent = 'Centang satu atau beberapa paket soal yang menjadi tahapan ujian santri ini.';
-            
+
             let selectedArray = [];
             if (Array.isArray(selectedPaketIds)) {
                 selectedArray = selectedPaketIds.map(id => String(id));
@@ -664,7 +708,100 @@
         }
     }
 
-    // 2. RENDER ROW
+    // ==========================================
+    // 3. FUNGSI UPDATE FIELD UJIAN (Dinamis)
+    // ==========================================
+    const wrapMetode   = document.getElementById('wrap-metode-ujian');
+    const wrapPaketCbt = document.getElementById('wrap-paket-cbt');
+    const wrapLink     = document.getElementById('wrap-link-ujian');
+    const wrapTgl      = document.getElementById('wrap-tgl-ujian');
+    const wrapNilai    = document.getElementById('wrap-nilai-ujian');
+    const hintTgl      = document.getElementById('hint-tgl-ujian');
+    const starTgl      = document.getElementById('tgl-required-star');
+
+    function updateUjianFields(forcedMetode = null) {
+        const checkedStatus = document.querySelector('#form-ujian input[name="status_ujian"]:checked');
+        if (!checkedStatus) return;
+
+        const status = checkedStatus.value;
+        
+        // Tentukan metode (Default CBT jika kosong)
+        let metode = forcedMetode;
+        if (!metode) {
+            const checkedMetode = document.querySelector('#form-ujian input[name="metode_ujian"]:checked');
+            metode = checkedMetode ? checkedMetode.value : 'cbt_internal';
+        }
+
+        // Paksa radio method terpilih
+        const radioToCheck = document.querySelector(`#form-ujian input[name="metode_ujian"][value="${metode}"]`);
+        if (radioToCheck) radioToCheck.checked = true;
+
+        // Reset display
+        wrapMetode.classList.add('hidden');
+        wrapPaketCbt.classList.add('hidden');
+        wrapLink.classList.add('hidden');
+        wrapTgl.classList.add('hidden');
+        wrapNilai.classList.add('hidden');
+
+        // Lepas atribut required secara default
+        document.getElementById('input-tanggal-ujian').required = false;
+
+        // ===== Belum Dijadwalkan =====
+        if (status === 'Belum Dijadwalkan') {
+            document.querySelectorAll('#container-paket-cbt input[type="checkbox"]').forEach(cb => cb.checked = false);
+            document.getElementById('input-link-ujian').value = '';
+            document.getElementById('input-tanggal-ujian').value = '';
+            document.getElementById('input-nilai-ujian').value = '';
+            return; // Langsung berhenti di sini
+        }
+
+        // ===== Terjadwal =====
+        if (status === 'Terjadwal') {
+            wrapMetode.classList.remove('hidden');
+            wrapTgl.classList.remove('hidden');
+            hintTgl.textContent = 'Tanggal ujian wajib diisi saat penjadwalan.';
+            starTgl.style.display = 'inline';
+            document.getElementById('input-tanggal-ujian').required = true; // Wajib HANYA saat Terjadwal
+            return; 
+        }
+        
+        // Terjadwal
+        if (status === 'Terjadwal') {
+            wrapMetode.classList.remove('hidden');
+            wrapTgl.classList.remove('hidden');
+            hintTgl.textContent = 'Tanggal ujian wajib diisi saat penjadwalan.';
+            starTgl.style.display = 'inline';
+            document.getElementById('input-tanggal-ujian').required = true;
+            return; 
+        }
+
+        // Ujian Dibuka / Sudah Ujian
+        wrapMetode.classList.remove('hidden');
+        document.getElementById('input-tanggal-ujian').required = false;
+
+        const tglVal = document.getElementById('input-tanggal-ujian').value;
+        if (tglVal) {
+            wrapTgl.classList.remove('hidden');
+            hintTgl.textContent = 'Tanggal ujian yang sudah dijadwalkan sebelumnya.';
+            starTgl.style.display = 'none';
+        }
+
+        if (metode === 'cbt_internal') {
+            wrapPaketCbt.classList.remove('hidden');
+        } else {
+            wrapLink.classList.remove('hidden');
+        }
+
+        if (status === 'Sudah Ujian') {
+            wrapNilai.classList.remove('hidden');
+        } else {
+            document.getElementById('input-nilai-ujian').value = '';
+        }
+    }
+
+    // ==========================================
+    // 4. FUNGSI RENDER ROW TABEL
+    // ==========================================
     function renderRow(id) {
         const data = state[id];
         const row = document.querySelector(`tr[data-pendaftaran-id="${id}"]`);
@@ -696,12 +833,10 @@
             }
         };
 
-        // Render Verifikasi
         let verifLabel = data.status_verifikasi;
         let verifColor = data.status_verifikasi === 'Terverifikasi' ? 'bg-[#e8f4df] border-[#b9dca8] text-[#175b31]' : (data.status_verifikasi === 'Perlu Perbaikan' ? 'bg-[#fff0ea] border-[#f2c1ae] text-[#963d21]' : null);
         renderCell('verifikasi', verifLabel, 'modal-verifikasi', data.bisa_verifikasi !== '1', verifColor, 'file-check');
 
-        // Render Ujian
         let ujianLabel = data.nilai_ujian ? `Nilai ${data.nilai_ujian}` : data.status_ujian;
         let ujianColor = data.status_ujian === 'Sudah Ujian'
             ? 'bg-[#e8f4df] border-[#b9dca8] text-[#175b31]'
@@ -710,40 +845,29 @@
                 : (data.status_ujian === 'Terjadwal' ? 'bg-[#e0f2fe] border-[#bae6fd] text-[#0369a1]' : null));
         renderCell('ujian', ujianLabel, 'modal-ujian', data.bisa_ujian !== '1', ujianColor, 'clipboard-list');
 
-        // Render Kelulusan
         let lulusColor = data.status_kelulusan === 'Lulus' ? 'bg-[#e8f4df] border-[#b9dca8] text-[#175b31]' : (data.status_kelulusan === 'Tidak Lulus' ? 'bg-[#fff0ea] border-[#f2c1ae] text-[#963d21]' : null);
         renderCell('kelulusan', data.status_kelulusan, 'modal-kelulusan', data.bisa_lulus !== '1', lulusColor, 'award');
 
-        // Render Daftar Ulang
         let daftarColor = data.status_daftar_ulang === 'Sudah Daftar Ulang' ? 'bg-[#e8f4df] border-[#b9dca8] text-[#175b31]' : (data.status_daftar_ulang === 'Belum Daftar Ulang' ? 'bg-[#fff0ea] border-[#f2c1ae] text-[#963d21]' : null);
         renderCell('daftar-ulang', data.status_daftar_ulang, 'modal-daftar-ulang', data.bisa_daftar_ulang !== '1', daftarColor, 'user-check');
 
-        // ⬇️ RENDER TOMBOL DOWNLOAD KARTU UJIAN ⬇️
         const downloadSlot = row.querySelector('[data-cell="download-kartu"]');
         if (downloadSlot) {
             const statusUjian = data.status_ujian || '';
             const bolehDownload = ['Terjadwal', 'Ujian Dibuka', 'Sudah Ujian'].includes(statusUjian);
-
             if (bolehDownload) {
-                // URL download: ganti :id dengan id pendaftaran
                 const downloadUrl = '{{ route("admin.pendaftaran.download-kartu", ":id") }}'.replace(':id', id);
-                downloadSlot.innerHTML = `
-                    <a href="${downloadUrl}"
-                    target="_blank"
-                    title="Download Kartu Ujian"
-                    class="inline-flex items-center justify-center rounded-lg border border-[#9dc4e8] bg-[#eef6ff] p-1.5 text-[#1e4d7b] hover:bg-[#dbe9f7]">
-                        <i data-lucide="download" class="h-3.5 w-3.5"></i>
-                    </a>`;
+                downloadSlot.innerHTML = `<a href="${downloadUrl}" target="_blank" title="Download Kartu Ujian" class="inline-flex items-center justify-center rounded-lg border border-[#9dc4e8] bg-[#eef6ff] p-1.5 text-[#1e4d7b] hover:bg-[#dbe9f7]"><i data-lucide="download" class="h-3.5 w-3.5"></i></a>`;
             } else {
-                downloadSlot.innerHTML = ''; // sembunyikan
+                downloadSlot.innerHTML = '';
             }
         }
-        // ⬆️ SELESAI RENDER TOMBOL DOWNLOAD ⬆️
-
         if (window.lucide) lucide.createIcons();
     }
 
-    // 3. TOAST
+    // ==========================================
+    // 5. FUNGSI TOAST
+    // ==========================================
     const toast = document.getElementById('toast');
     const toastIcon = document.getElementById('toast-icon');
     const toastMessage = document.getElementById('toast-message');
@@ -758,7 +882,9 @@
         toastTimeout = setTimeout(() => toast.classList.add('hidden'), 3500);
     }
 
-    // 4. BUKA MODAL
+    // ==========================================
+    // 6. EVENT LISTENER: BUKA MODAL
+    // ==========================================
     document.addEventListener('click', function (e) {
         const btn = e.target.closest('.btn-action');
         if (!btn) return;
@@ -767,6 +893,8 @@
         const data = state[id];
         const targetModalId = btn.dataset.targetModal;
         const modal = document.getElementById(targetModalId);
+
+        if (!modal) return;
 
         currentPendaftaranId = id;
         if (modal.querySelector('form')) modal.querySelector('form').reset();
@@ -780,20 +908,17 @@
         }
         else if (targetModalId === 'modal-ujian') {
             document.getElementById('judul-modal-ujian').textContent = data.nama + ' — ' + data.nomor;
-            const radio = document.querySelector(`#form-ujian input[value="${data.status_ujian}"]`);
-            if (radio) radio.checked = true;
-
-            const metodeVal = data.metode_ujian || 'link_eksternal';
-            const radioMetode = document.querySelector(`#form-ujian input[name="metode_ujian"][value="${metodeVal}"]`);
-            if (radioMetode) radioMetode.checked = true;
+            
+            const radioStatus = document.querySelector(`#form-ujian input[name="status_ujian"][value="${data.status_ujian}"]`);
+            if (radioStatus) radioStatus.checked = true;
 
             populatePaketCbtOptions(data.jenjang_id, data.jenjang_nama, data.ujian_paket_ids);
-
             document.getElementById('input-link-ujian').value = data.link_ujian || '';
             document.getElementById('input-tanggal-ujian').value = data.tanggal_ujian || '';
             document.getElementById('input-nilai-ujian').value = data.nilai_ujian || '';
             document.getElementById('form-ujian').action = ROUTES.ujian.replace(':id', id);
-            updateUjianFields();
+
+            updateUjianFields('cbt_internal');
         }
         else if (targetModalId === 'modal-kelulusan') {
             document.getElementById('judul-modal-kelulusan').textContent = data.nama + ' — ' + data.nomor;
@@ -816,7 +941,9 @@
         if (window.lucide) lucide.createIcons();
     });
 
-    // 5. TUTUP MODAL
+    // ==========================================
+    // 7. EVENT LISTENER: TUTUP MODAL
+    // ==========================================
     function closeAllModals() {
         document.querySelectorAll('.fixed.inset-0').forEach(m => {
             m.classList.add('hidden'); m.classList.remove('flex');
@@ -830,55 +957,15 @@
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAllModals(); });
 
-    // 6. TAMPILKAN INPUT UJIAN (Dinamis)
-    const wrapMetode   = document.getElementById('wrap-metode-ujian');
-    const wrapPaketCbt = document.getElementById('wrap-paket-cbt');
-    const wrapLink     = document.getElementById('wrap-link-ujian');
-    const wrapTgl      = document.getElementById('wrap-tgl-ujian');
-    const wrapNilai    = document.getElementById('wrap-nilai-ujian');
-
-    function updateUjianFields() {
-        const checkedStatus = document.querySelector('#form-ujian input[name="status_ujian"]:checked');
-        const checkedMetode = document.querySelector('#form-ujian input[name="metode_ujian"]:checked');
-        if (!checkedStatus) return;
-
-        const status = checkedStatus.value;
-        const metode = checkedMetode ? checkedMetode.value : 'link_eksternal';
-
-        if (status === 'Belum Dijadwalkan') {
-            wrapMetode.classList.add('hidden');
-            wrapPaketCbt.classList.add('hidden');
-            wrapLink.classList.add('hidden');
-            wrapTgl.classList.add('hidden');
-            wrapNilai.classList.add('hidden');
-            document.querySelectorAll('#container-paket-cbt input[type="checkbox"]').forEach(cb => cb.checked = false);
-            document.getElementById('input-link-ujian').value = '';
-            document.getElementById('input-tanggal-ujian').value = '';
-            document.getElementById('input-nilai-ujian').value = '';
-        } else {
-            wrapMetode.classList.remove('hidden');
-            wrapTgl.classList.remove('hidden');
-
-            if (metode === 'link_eksternal') {
-                wrapLink.classList.remove('hidden');
-                wrapPaketCbt.classList.add('hidden');
-            } else {
-                wrapLink.classList.add('hidden');
-                wrapPaketCbt.classList.remove('hidden');
-            }
-
-            if (status === 'Sudah Ujian') {
-                wrapNilai.classList.remove('hidden');
-            } else {
-                wrapNilai.classList.add('hidden');
-                document.getElementById('input-nilai-ujian').value = '';
-            }
-        }
-    }
+    // ==========================================
+    // 8. EVENT LISTENER: RADIO BUTTON UJIAN
+    // ==========================================
     document.querySelectorAll('#form-ujian input[name="status_ujian"], #form-ujian input[name="metode_ujian"]')
-        .forEach(r => r.addEventListener('change', updateUjianFields));
+        .forEach(r => r.addEventListener('change', () => updateUjianFields()));
 
-    // 7. SUBMIT AJAX
+    // ==========================================
+    // 9. SUBMIT AJAX
+    // ==========================================
     document.querySelectorAll('.ajax-form').forEach(form => {
         form.addEventListener('submit', async function (e) {
             e.preventDefault();
@@ -913,7 +1000,9 @@
         });
     });
 
-    // 8. HAPUS
+    // ==========================================
+    // 10. HAPUS PENDAFTAR
+    // ==========================================
     const deleteModal = document.getElementById('delete-modal');
     document.addEventListener('click', function (e) {
         const delBtn = e.target.closest('.btn-delete');
