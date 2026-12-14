@@ -102,11 +102,11 @@
 
             <div>
                 <label class="mb-1.5 block text-xs font-bold text-[#244535]">Status Ujian</label>
-                <select name="status" class="field-control text-sm">
-                    <option value="" @selected(request('status') === '')>Semua Status</option>
-                    <option value="selesai" @selected(request('status', 'selesai') === 'selesai')>Selesai</option>
-                    <option value="sedang_ujian" @selected(request('status') === 'sedang_ujian')>Sedang / Dibuka</option>
-                </select>
+                    <select name="status" class="field-control text-sm">
+                        <option value="" @selected(request('status') === '')>Semua Status</option>
+                        <option value="selesai" @selected(request('status') === 'selesai')>Selesai</option>
+                        <option value="sedang_ujian" @selected(request('status') === 'sedang_ujian')>Sedang / Dibuka</option>
+                    </select>
             </div>
         </div>
 
@@ -239,15 +239,19 @@
                                         {{ $isEksternal ? 'Input Nilai' : 'Detail Nilai' }}
                                     </a>
 
-                                    {{-- ✅ Tombol Hapus/Reset: hanya super admin & hanya CBT internal --}}
-                                    @if (auth()->user()->role === 'super_admin' && ! $isEksternal)
+                                    {{-- ✅ Tombol Hapus/Reset: Super admin, baik CBT maupun Eksternal --}}
+                                    @if (in_array(strtolower(auth()->user()->role), ['super_admin', 'superadmin', 'super admin']))
                                         @php
                                             $sesiTerakhir = $p->ujianSesis->sortByDesc('created_at')->first();
+                                            $resetRoute = $isEksternal 
+                                                ? route('admin.cbt.hasil.reset-eksternal', $p) 
+                                                : ($sesiTerakhir ? route('admin.cbt.hasil.reset', $sesiTerakhir) : null);
                                         @endphp
-                                        @if ($sesiTerakhir)
+                                        
+                                        @if ($resetRoute)
                                             <button type="button"
                                                     @click="bukaReset(
-                                                        '{{ route('admin.cbt.hasil.reset', $sesiTerakhir) }}',
+                                                        '{{ $resetRoute }}',
                                                         '{{ addslashes($p->nama_lengkap ?? '—') }}',
                                                         '{{ $p->nomor_pendaftaran }}'
                                                     )"
@@ -311,8 +315,8 @@
                     </div>
 
                     <ul class="space-y-1.5 text-xs text-[#536057] list-disc pl-5 leading-5">
-                        <li>Seluruh <strong>rekaman jawaban dan skor akhir sesi paket</strong> ini akan dihapus permanen.</li>
-                        <li>Status ujian peserta akan dikembalikan ke <strong>Ujian Dibuka</strong> untuk paket terkait.</li>
+                        <li>Seluruh rekaman jawaban dan <strong>nilai/skor akhir</strong> peserta ini akan dihapus.</li>
+                        <li>Status ujian peserta akan dikembalikan ke <strong>Ujian Dibuka</strong>.</li>
                     </ul>
 
                     <form method="POST" :action="resetAction" class="flex gap-2.5 pt-2 border-t border-[#edf0e9]">

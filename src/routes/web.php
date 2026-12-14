@@ -122,6 +122,7 @@ Route::middleware(['auth', 'admin'])
         Route::post('/cbt/hasil/{sesi}/nilai-uraian', [\App\Http\Controllers\Admin\UjianHasilController::class, 'simpanNilaiUraian'])->name('cbt.hasil.simpan-nilai-uraian');
         Route::delete('/cbt/hasil/{sesi}/reset', [\App\Http\Controllers\Admin\UjianHasilController::class, 'reset'])->name('cbt.hasil.reset');
         Route::post('/cbt/hasil/{pendaftaran}/nilai-eksternal', [\App\Http\Controllers\Admin\UjianHasilController::class, 'simpanNilaiEksternal'])->name('cbt.hasil.simpan-nilai-eksternal');
+        Route::delete('/cbt/hasil/reset-eksternal/{pendaftaran}', [\App\Http\Controllers\Admin\UjianHasilController::class, 'resetEksternal'])->name('cbt.hasil.reset-eksternal');
 
         // ---------- Manajemen Soal (Pilihan Ganda Standar) ----------
         Route::get('/cbt/paket/{paket}/soal', [\App\Http\Controllers\Admin\UjianPaketController::class, 'showSoal'])->name('cbt.soal.index');

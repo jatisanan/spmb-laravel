@@ -24,12 +24,13 @@ class UjianHasilController extends Controller
             'ujianPakets',
             'ujianSesis.paket',
             'ujianSesis.jawabans',
-        ])->where(function ($q) {
+        ])
+        // ⬇️ TAMBAHKAN BARIS INI ⬇️
+        ->whereIn('status_ujian', ['Ujian Dibuka', 'Sudah Ujian']) 
+        ->where(function ($q) {
+            // Tarik data yang punya sesi ujian ATAU pakai link eksternal
             $q->whereHas('ujianSesis')
-              ->orWhere(function ($ext) {
-                  $ext->where('metode_ujian', 'link_eksternal')
-                      ->whereIn('status_ujian', ['Ujian Dibuka', 'Sudah Ujian']);
-              });
+              ->orWhere('metode_ujian', 'link_eksternal');
         });
 
         if ($request->filled('metode_ujian') && in_array($request->metode_ujian, ['cbt_internal', 'link_eksternal'], true)) {
@@ -50,21 +51,27 @@ class UjianHasilController extends Controller
 
         $status = $request->input('status', 'selesai');
         if ($status !== '') {
-            $query->where(function ($q) use ($status) {
-                if ($status === 'selesai') {
+            if ($status === 'selesai') {
+                $query->where(function ($q) {
+                    // CBT: Punya sesi yang selesai
                     $q->whereHas('ujianSesis', fn ($s) => $s->where('status', 'selesai'))
+                      // ATAU Eksternal: Statusnya benar-benar sudah ujian
                       ->orWhere(function ($ext) {
                           $ext->where('metode_ujian', 'link_eksternal')
                               ->where('status_ujian', 'Sudah Ujian');
                       });
-                } elseif ($status === 'sedang_ujian') {
+                });
+            } elseif ($status === 'sedang_ujian') {
+                $query->where(function ($q) {
+                    // CBT: Sedang mengerjakan
                     $q->whereHas('ujianSesis', fn ($s) => $s->where('status', 'sedang_ujian'))
+                      // ATAU Eksternal: Baru dibuka
                       ->orWhere(function ($ext) {
                           $ext->where('metode_ujian', 'link_eksternal')
                               ->where('status_ujian', 'Ujian Dibuka');
                       });
-                }
-            });
+                });
+            }
         }
 
         if ($request->filled('q')) {
@@ -326,6 +333,26 @@ class UjianHasilController extends Controller
         return redirect()
             ->route('admin.cbt.hasil.index')
             ->with('success', "Hasil ujian CBT milik {$nama} berhasil dihapus & di-reset. Santri dapat mengerjakan ulang ujian sekarang.");
+    }
+
+    public function resetEksternal(Pendaftaran $pendaftaran): RedirectResponse
+    {
+        abort_unless(in_array(strtolower(auth()->user()->role), ['super_admin', 'superadmin', 'super admin']), 403, 'Hanya Super Admin yang berhak menghapus hasil ujian.');
+
+        $nama = $pendaftaran->nama_lengkap ?? 'Peserta';
+
+        $pendaftaran->update([
+            'status_ujian'         => 'Ujian Dibuka', // Kembalikan ke Ujian Dibuka
+            'nilai_ujian'          => null,           // Kosongkan nilai manual
+            'status_kelulusan'     => 'Menunggu Hasil',
+            'status_daftar_ulang'  => 'Belum Dibuka',
+            'tanggal_daftar_ulang' => null,
+            'link_daftar_ulang'    => null,
+        ]);
+
+        return redirect()
+            ->route('admin.cbt.hasil.index')
+            ->with('success', "Nilai ujian eksternal milik {$nama} berhasil dihapus & di-reset.");
     }
 
     public function export(Request $request)
