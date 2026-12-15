@@ -313,19 +313,19 @@
                                     Edit
                                 </button>
 
-                                {{-- Tombol Hapus --}}
-                                <form method="POST"
-                                    action="{{ route('admin.pendaftaran.berkas.destroy', [$pendaftaran, $b]) }}"
-                                    onsubmit="return confirm('Yakin hapus berkas {{ $b->label }}? File akan dihapus permanen.')"
-                                    class="inline">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit"
-                                            class="inline-flex items-center gap-1 rounded-lg border border-[#f2c1ae] bg-[#fff0ea] px-3 py-1.5 text-xs font-semibold text-[#963d21] hover:bg-[#963d21] hover:text-white">
-                                        <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
-                                        Hapus
-                                    </button>
-                                </form>
+                                {{-- Tombol Hapus (Custom Modal) --}}
+                                <button type="button"
+                                        @click="window.dispatchEvent(new CustomEvent('buka-hapus-modal', {
+                                            detail: {
+                                                action: '{{ route('admin.pendaftaran.berkas.destroy', [$pendaftaran, $b]) }}',
+                                                title: 'Hapus Berkas?',
+                                                message: 'Berkas {{ addslashes($b->label) }} akan dihapus secara permanen dari penyimpanan. Data yang dihapus tidak dapat dikembalikan.'
+                                            }
+                                        }))"
+                                        class="inline-flex items-center gap-1 rounded-lg border border-[#f2c1ae] bg-[#fff0ea] px-3 py-1.5 text-xs font-semibold text-[#963d21] hover:bg-[#963d21] hover:text-white">
+                                    <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+                                    Hapus
+                                </button>
                             </div>
                         </div>
                     @endforeach
@@ -667,17 +667,85 @@
             <div class="rounded-2xl border border-[#f2c1ae] bg-[#fff8f5] p-5">
                 <h3 class="font-bold text-[#963d21] mb-2">Zona Berbahaya</h3>
                 <p class="text-xs text-[#963d21] mb-3">Hapus data pendaftaran ini secara permanen.</p>
-                <form method="POST" action="{{ route('admin.pendaftaran.destroy', $pendaftaran) }}"
-                    onsubmit="return confirm('Yakin hapus pendaftaran {{ $pendaftaran->nomor_pendaftaran }}? Tindakan ini tidak bisa dibatalkan.')">
-                    @csrf
-                    @method('DELETE')
-                    <button type="submit" class="w-full rounded-lg border border-[#963d21] px-4 py-2 text-sm font-bold text-[#963d21] hover:bg-[#963d21] hover:text-white">
-                        Hapus Pendaftaran
-                    </button>
-                </form>
+                <button type="button"
+                        @click="window.dispatchEvent(new CustomEvent('buka-hapus-modal', {
+                            detail: {
+                                action: '{{ route('admin.pendaftaran.destroy', $pendaftaran) }}',
+                                title: 'Hapus Pendaftaran?',
+                                message: 'Pendaftaran dengan nomor {{ $pendaftaran->nomor_pendaftaran }} atas nama {{ addslashes($pendaftaran->nama_lengkap) }} akan dihapus permanen beserta seluruh berkas dan data terkait.'
+                            }
+                        }))"
+                        class="w-full rounded-lg border border-[#963d21] px-4 py-2 text-sm font-bold text-[#963d21] hover:bg-[#963d21] hover:text-white transition">
+                    Hapus Pendaftaran
+                </button>
             </div>
         @endif
 
+    </div>
+</div>
+
+{{-- ============================================ --}}
+{{-- MODAL KONFIRMASI HAPUS UNIVERSAL --}}
+{{-- ============================================ --}}
+<div x-data="{
+        hapusModal: false,
+        hapusAction: '',
+        hapusTitle: '',
+        hapusMessage: ''
+    }"
+    x-init="
+        window.addEventListener('buka-hapus-modal', (e) => {
+            hapusAction = e.detail.action;
+            hapusTitle = e.detail.title;
+            hapusMessage = e.detail.message;
+            hapusModal = true;
+        });
+    "
+    x-show="hapusModal"
+    x-cloak
+    x-transition:enter="transition ease-out duration-200"
+    x-transition:enter-start="opacity-0"
+    x-transition:enter-end="opacity-100"
+    class="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+
+    <div @click.away="hapusModal = false"
+         x-transition:enter="transition ease-out duration-200"
+         x-transition:enter-start="scale-95 opacity-0"
+         x-transition:enter-end="scale-100 opacity-100"
+         class="w-full max-w-md rounded-2xl bg-white shadow-2xl overflow-hidden border border-[#e1e9da]">
+
+        {{-- Header Merah --}}
+        <div class="bg-[#fff0ea] px-6 py-5 flex items-start gap-3 border-b border-[#f2c1ae]">
+            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#963d21]">
+                <i data-lucide="trash-2" class="h-5 w-5 text-white"></i>
+            </div>
+            <div class="min-w-0">
+                <h4 class="display-font text-lg font-bold text-[#963d21]" x-text="hapusTitle"></h4>
+                <p class="mt-1 text-xs text-[#963d21]/80">Tindakan ini tidak dapat dibatalkan</p>
+            </div>
+        </div>
+
+        {{-- Body --}}
+        <div class="px-6 py-5">
+            <p class="text-sm text-[#244535] leading-6" x-text="hapusMessage"></p>
+        </div>
+
+        {{-- Footer Tombol --}}
+        <div class="px-6 py-4 bg-[#f8faf5] border-t border-[#e1e9da] flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <button type="button" @click="hapusModal = false"
+                    class="inline-flex justify-center items-center rounded-lg border border-[#d6dccf] bg-white px-5 py-2.5 text-sm font-semibold text-[#617064] hover:bg-[#f4f8ee] transition">
+                Batal
+            </button>
+            <form :action="hapusAction" method="POST" class="inline">
+                @csrf
+                @method('DELETE')
+                <button type="submit"
+                        class="w-full sm:w-auto inline-flex justify-center items-center gap-2 rounded-lg bg-[#963d21] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#7a2f18] transition shadow-md">
+                    <i data-lucide="trash-2" class="h-4 w-4"></i>
+                    Ya, Hapus Permanen
+                </button>
+            </form>
+        </div>
     </div>
 </div>
 

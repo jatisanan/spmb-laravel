@@ -31,6 +31,13 @@
 {{-- ============================================ --}}
 {{-- Card Cetak Kartu Ujian --}}
 {{-- ============================================ --}}
+@php
+    $cekFoto = $pendaftaran->relationLoaded('berkas')
+        ? $pendaftaran->berkas->firstWhere('jenis', 'foto')
+        : $pendaftaran->berkas()->where('jenis', 'foto')->first();
+    $bolehCetakKartu = (bool) $cekFoto;
+@endphp
+
 <div class="rounded-2xl border border-[#d8ae45] bg-[#fff8dd] p-5 sm:p-6 mb-5">
     <div class="flex flex-col sm:flex-row sm:items-center gap-4">
         <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#d8ae45]">
@@ -45,12 +52,40 @@
                 Silakan lihat pratinjau dan download kartu ujian Anda.
             </p>
         </div>
-        <a href="{{ route('student.kartu.index') }}"
-           class="inline-flex w-full sm:w-auto justify-center items-center gap-2 rounded-lg bg-[#0d4a36] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#176346] transition shrink-0 shadow-md">
-            <i data-lucide="printer" class="h-4 w-4"></i>
-            Lihat & Cetak Kartu Ujian
-        </a>
+
+        @if($bolehCetakKartu)
+            <a href="{{ route('student.kartu.index') }}"
+               class="inline-flex w-full sm:w-auto justify-center items-center gap-2 rounded-lg bg-[#0d4a36] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#176346] transition shrink-0 shadow-md">
+                <i data-lucide="printer" class="h-4 w-4"></i>
+                Lihat & Cetak Kartu Ujian
+            </a>
+        @else
+            <a href="#upload-foto"
+               @click.prevent="setTimeout(() => document.getElementById('upload-foto')?.scrollIntoView({behavior: 'smooth'}), 100)"
+               class="inline-flex w-full sm:w-auto justify-center items-center gap-2 rounded-lg bg-[#94a3b8] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#64748b] transition shrink-0 cursor-not-allowed"
+               title="Upload foto siswa terlebih dahulu">
+                <i data-lucide="lock" class="h-4 w-4"></i>
+                Cetak Kartu Ujian
+            </a>
+        @endif
     </div>
+
+    {{-- Banner Peringatan Tambahan (Hanya muncul jika foto belum ada) --}}
+    @if(!$bolehCetakKartu)
+        <div class="mt-4 pt-4 border-t border-[#e8d48b]">
+            <div class="flex items-start sm:items-center gap-2.5 rounded-xl bg-amber-50 border border-amber-300 px-4 py-3">
+                <i data-lucide="alert-triangle" class="h-4 w-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0"></i>
+                <p class="text-xs sm:text-sm text-amber-800 leading-5">
+                    <strong>Kartu ujian belum dapat dicetak.</strong> Anda harus <strong>mengupload foto siswa</strong> terlebih dahulu. 
+                    <a href="#upload-foto" 
+                       @click.prevent="setTimeout(() => document.getElementById('upload-foto')?.scrollIntoView({behavior: 'smooth'}), 100)"
+                       class="underline font-bold hover:text-amber-950">
+                        Upload sekarang
+                    </a>
+                </p>
+            </div>
+        </div>
+    @endif
 </div>
 
 {{-- ============================================ --}}
