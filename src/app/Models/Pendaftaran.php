@@ -48,6 +48,19 @@ class Pendaftaran extends Model
         ];
     }
 
+    /**
+     * Sinkronisasi email dua arah: saat pendaftaran.email berubah,
+     * users.email ikut berubah (kalau ada user terkait).
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (Pendaftaran $pendaftaran) {
+            if ($pendaftaran->wasChanged('email') && $pendaftaran->user) {
+                $pendaftaran->user->updateQuietly(['email' => $pendaftaran->email]);
+            }
+        });
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);
@@ -95,7 +108,7 @@ class Pendaftaran extends Model
     {
         return $this->hasMany(UjianSesi::class, 'pendaftaran_id');
     }
-    
+
     public static function generateNomor(string $kodeJenjang): string
     {
         $tahun = date('Y');

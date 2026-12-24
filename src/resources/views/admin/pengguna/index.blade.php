@@ -426,6 +426,23 @@
                     <label class="mb-1.5 block text-xs font-bold text-[#244535]">No. WhatsApp (opsional)</label>
                     <input type="text" name="no_whatsapp" id="edit-wa" class="field-control">
                 </div>
+
+                {{-- Read-only: Tempat & Tanggal Lahir (ringkas) --}}
+                <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div class="rounded-lg bg-[#f6f8f3] border border-[#e1e9da] px-3 py-2">
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-[#63806d]">
+                            Tempat Lahir <span class="ml-1 text-[9px] font-normal normal-case text-[#8a9a8f]">(read-only)</span>
+                        </p>
+                        <p id="edit-tempat-lahir" class="mt-0.5 text-sm font-semibold text-[#244535]">—</p>
+                    </div>
+                    <div class="rounded-lg bg-[#f6f8f3] border border-[#e1e9da] px-3 py-2">
+                        <p class="text-[10px] font-bold uppercase tracking-wider text-[#63806d]">
+                            Tanggal Lahir <span class="ml-1 text-[9px] font-normal normal-case text-[#8a9a8f]">(read-only)</span>
+                        </p>
+                        <p id="edit-tanggal-lahir" class="mt-0.5 text-sm font-semibold text-[#244535]">—</p>
+                    </div>
+                </div>
+
             </div>
 
             <div class="border-t border-[#e1e9da] pt-4">
@@ -486,13 +503,20 @@
 
 @push('scripts')
 <script>
-/* =========================================================
- |  DATA USER
- * ========================================================= */
-const USERS_DATA = @json(
-    collect($paginated)->flatMap(fn ($g) => $g['items']->items())->values()
-);
+@php
+    $usersData = collect($paginated)->flatMap(fn ($g) => $g['items']->items())->map(fn ($u) => [
+        'id'            => $u->id,
+        'name'          => $u->name,
+        'email'         => $u->email,
+        'role'          => $u->role,
+        'nisn'          => $u->nisn,
+        'no_whatsapp'   => $u->no_whatsapp,
+        'tempat_lahir'  => $u->pendaftaran?->tempat_lahir,
+        'tanggal_lahir' => $u->pendaftaran?->tanggal_lahir?->format('Y-m-d'),
+    ])->values();
+@endphp
 
+const USERS_DATA = @json($usersData);
 const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}';
 
 /* =========================================================
@@ -525,6 +549,11 @@ function toggleCreateStudentFields() {
     const isStudent = selectedRole === 'student';
 
     wrapper.classList.toggle('hidden', !isStudent);
+
+    if (!isStudent) {
+        document.getElementById('edit-tempat-lahir').textContent = '—';
+        document.getElementById('edit-tanggal-lahir').textContent = '—';
+    }
 
     wrapper.querySelectorAll('input').forEach(input => {
         input.disabled = !isStudent;
@@ -567,6 +596,15 @@ function toggleEditStudentFields() {
     });
 }
 
+function formatTanggalIndo(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (isNaN(d)) return iso;
+    const bulan = ['Januari','Februari','Maret','April','Mei','Juni',
+                   'Juli','Agustus','September','Oktober','November','Desember'];
+    return `${d.getDate()} ${bulan[d.getMonth()]} ${d.getFullYear()}`;
+}
+
 function openEditModal(userId) {
     const user = USERS_DATA.find(u => u.id === userId);
     if (!user) return;
@@ -577,6 +615,10 @@ function openEditModal(userId) {
     document.getElementById('edit-nisn').value = user.nisn || '';
     document.getElementById('edit-wa').value = user.no_whatsapp || '';
     document.getElementById('edit-password').value = '';
+
+    // Read-only dari pendaftaran (format: 14 April 2002)
+    document.getElementById('edit-tempat-lahir').textContent = user.tempat_lahir || '—';
+    document.getElementById('edit-tanggal-lahir').textContent = formatTanggalIndo(user.tanggal_lahir);
 
     toggleEditStudentFields();
 

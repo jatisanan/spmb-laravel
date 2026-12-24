@@ -30,6 +30,19 @@ class User extends Authenticatable
         ];
     }
 
+    /**
+     * Sinkronisasi email dua arah: saat users.email berubah,
+     * pendaftaran.email ikut berubah (kalau ada pendaftaran terkait).
+     */
+    protected static function booted(): void
+    {
+        static::updated(function (User $user) {
+            if ($user->wasChanged('email') && $user->pendaftaran) {
+                $user->pendaftaran->updateQuietly(['email' => $user->email]);
+            }
+        });
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === self::ROLE_ADMIN;
